@@ -68,3 +68,13 @@ export interface UpsertReviewPayload {
   rating: number;
   text?: string | null;
 }
+
+export type MetadataSearchType = "movie" | "book" | "game";
+
+export interface MetadataSearchResult {
+  external_id: string;
+  title: string;
+  description: string | null;
+  release_date: string | null;
+  cover_image_url: string | null;
+}
