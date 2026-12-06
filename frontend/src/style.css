@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@custom-variant light (&:where(.light, .light *));
+
+/* Global subtle scrollbar styling blending into dark slate-950 / slate-900 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #334155 #020617;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #020617;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #334155;
+  border-radius: 9999px;
+  border: 2px solid #020617;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #475569;
+}
+
+::-webkit-scrollbar-corner {
+  background: #020617;
+}
+
+.light * {
+  scrollbar-color: #cbd5e1 #f1f5f9;
+}
+
+.light ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+.light ::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-color: #f1f5f9;
+}
+
+.light ::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+
+.light ::-webkit-scrollbar-corner {
+  background: #f1f5f9;
+}
+
+/* Light theme surface & typography overrides when .light is active */
+.light {
+  color-scheme: light;
+}
+
+.light body,
+body.light {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+.light .bg-slate-950,
+.light .bg-slate-950\/90,
+.light .bg-slate-950\/85,
+.light .bg-slate-950\/80,
+.light .bg-slate-950\/60 {
+  background-color: rgba(255, 255, 255, 0.92);
+}
+
+.light .bg-slate-900,
+.light .bg-slate-900\/90,
+.light .bg-slate-900\/80,
+.light .bg-slate-900\/70,
+.light .bg-slate-900\/60,
+.light .bg-slate-900\/40 {
+  background-color: rgba(255, 255, 255, 0.88);
+}
+
+.light .bg-slate-800,
+.light .bg-slate-800\/80,
+.light .bg-slate-800\/70,
+.light .bg-slate-800\/60 {
+  background-color: #f1f5f9;
+}
+
+.light .border-slate-800,
+.light .border-slate-800\/80,
+.light .border-slate-700,
+.light .border-slate-700\/80 {
+  border-color: #cbd5e1;
+}
+
+.light .text-white:not(.bg-indigo-600):not(.bg-emerald-600):not(.bg-rose-600) {
+  color: #0f172a;
+}
+
+.light .text-slate-100,
+.light .text-slate-200 {
+  color: #1e293b;
+}
+
+.light .text-slate-300 {
+  color: #334155;
+}
+
+.light .text-slate-400,
+.light .text-slate-500 {
+  color: #475569;
+}
+
+.light .text-indigo-300 {
+  color: #4338ca;
+}
+
+.light .text-indigo-400 {
+  color: #4f46e5;
+}

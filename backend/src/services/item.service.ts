@@ -1,0 +1,157 @@
+import type { Prisma } from "../generated/prisma/client";
+import { prisma } from "../prisma/client";
+import type { CreateItemBody, GetItemsQuery } from "../schemas/item.schema";
+import { AppError } from "../utils/appError";
+
+export interface PaginatedItemsResult {
+  data: Awaited<ReturnType<typeof prisma.item.findMany>>;
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+}
+
+/**
+ * Fetches a paginated list of media items, optionally filtered by folder_id
+ * and case-insensitive title search.
+ */
+export async function listItems(
+  query: GetItemsQuery,
+): Promise<PaginatedItemsResult> {
+  const { folder_id, search, page, limit } = query;
+  const skip = (page - 1) * limit;
+
+  const where: Prisma.ItemWhereInput = {
+    ...(folder_id ? { folder_id } : {}),
+    ...(search
+      ? {
+          title: {
+            contains: search,
+            mode: "insensitive",
+          },
+        }
+      : {}),
+  };
+
+  const [items, total] = await prisma.$transaction([
+    prisma.item.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: [{ created_at: "desc" }, { id: "asc" }],
+      include: {
+        folder: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+          },
+        },
+      },
+    }),
+    prisma.item.count({ where }),
+  ]);
+
+  const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+
+  return {
+    data: items,
+    meta: {
+      total,
+      page,
+      limit,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1,
+    },
+  };
+}
+
+/**
+ * Fetches a single media item by UUID along with its folder, average rating, and latest 5 reviews.
+ */
+export async function getItemById(id: string) {
+  const [item, ratingStats] = await prisma.$transaction([
+    prisma.item.findUnique({
+      where: { id },
+      include: {
+        folder: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            is_public: true,
+          },
+        },
+        reviews: {
+          orderBy: [{ created_at: "desc" }, { id: "desc" }],
+          take: 5,
+          include: {
+            user: {
+              select: {
+                id: true,
+                username: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.review.aggregate({
+      where: { item_id: id },
+      _avg: { rating: true },
+      _count: { rating: true },
+    }),
+  ]);
+
+  if (!item) {
+    throw new AppError(404, "Item not found.", "ITEM_NOT_FOUND");
+  }
+
+  const rawAvg = ratingStats._avg.rating;
+  const average_rating =
+    rawAvg !== null ? Math.round(rawAvg * 100) / 100 : null;
+
+  return {
+    ...item,
+    average_rating,
+    review_count: ratingStats._count.rating,
+  };
+}
+
+/**
+ * Creates a new media item inside the specified Folder.
+ */
+export async function createItem(input: CreateItemBody) {
+  const folder = await prisma.folder.findUnique({
+    where: { id: input.folder_id },
+    select: { id: true },
+  });
+
+  if (!folder) {
+    throw new AppError(404, "Folder not found.", "FOLDER_NOT_FOUND");
+  }
+
+  return prisma.item.create({
+    data: {
+      title: input.title,
+      description: input.description ?? null,
+      release_date: input.release_date ?? null,
+      cover_image_url: input.cover_image_url ?? null,
+      folder_id: input.folder_id,
+    },
+    include: {
+      folder: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+        },
+      },
+    },
+  });
+}

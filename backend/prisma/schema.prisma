@@ -1,0 +1,141 @@
+// Prisma schema for the unified Digital Bookshelf application.
+// Database connection URL is configured in prisma7.config.ts.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  username      String   @unique @db.VarChar(50)
+  email         String   @unique @db.VarChar(255)
+  password_hash String
+  theme         String   @default("dark") @db.VarChar(50)
+  custom_bg_url String?  @db.VarChar(2048)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  folders                Folder[]
+  reviews                Review[]
+  tierLists              TierList[]
+  sentFriendRequests     Friendship[] @relation("SentFriendRequests")
+  receivedFriendRequests Friendship[] @relation("ReceivedFriendRequests")
+
+  @@map("users")
+}
+
+model Folder {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @db.Uuid
+  name       String   @db.VarChar(100)
+  slug       String   @db.VarChar(100)
+  is_public  Boolean  @default(true)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  user      User       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  items     Item[]
+  tierLists TierList[]
+
+  @@unique([user_id, slug])
+  @@index([slug])
+  @@index([is_public, created_at(sort: Desc)])
+  @@map("folders")
+}
+
+model Item {
+  id              String    @id @default(uuid()) @db.Uuid
+  title           String    @db.VarChar(255)
+  description     String?   @db.Text
+  release_date    DateTime? @db.Date
+  cover_image_url String?   @db.VarChar(2048)
+  folder_id       String    @db.Uuid
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+
+  folder      Folder      @relation(fields: [folder_id], references: [id], onDelete: Cascade)
+  reviews     Review[]
+  tierEntries TierEntry[]
+
+  @@index([folder_id, title])
+  @@index([title])
+  @@map("items")
+}
+
+model Review {
+  id         String   @id @default(uuid()) @db.Uuid
+  rating     Int      @db.SmallInt
+  text       String?  @db.Text
+  user_id    String   @db.Uuid
+  item_id    String   @db.Uuid
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  item Item @relation(fields: [item_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, item_id])
+  @@index([item_id, created_at(sort: Desc)])
+  @@index([user_id, created_at(sort: Desc)])
+  @@map("reviews")
+}
+
+model Friendship {
+  id           String           @id @default(uuid()) @db.Uuid
+  requester_id String           @db.Uuid
+  addressee_id String           @db.Uuid
+  status       FriendshipStatus @default(PENDING)
+  created_at   DateTime         @default(now())
+  updated_at   DateTime         @updatedAt
+
+  requester User @relation("SentFriendRequests", fields: [requester_id], references: [id], onDelete: Cascade)
+  addressee User @relation("ReceivedFriendRequests", fields: [addressee_id], references: [id], onDelete: Cascade)
+
+  @@unique([requester_id, addressee_id])
+  @@index([addressee_id, status])
+  @@index([requester_id, status])
+  @@map("friendships")
+}
+
+model TierList {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @db.Uuid
+  folder_id  String   @db.Uuid
+  title      String   @db.VarChar(120)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  user    User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  folder  Folder      @relation(fields: [folder_id], references: [id], onDelete: Cascade)
+  entries TierEntry[]
+
+  @@index([user_id, folder_id])
+  @@index([folder_id, created_at(sort: Desc)])
+  @@map("tier_lists")
+}
+
+model TierEntry {
+  id           String   @id @default(uuid()) @db.Uuid
+  tier_list_id String   @db.Uuid
+  item_id      String   @db.Uuid
+  tier_rank    String   @db.VarChar(10)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  tierList TierList @relation(fields: [tier_list_id], references: [id], onDelete: Cascade)
+  item     Item     @relation(fields: [item_id], references: [id], onDelete: Cascade)
+
+  @@unique([tier_list_id, item_id])
+  @@index([tier_list_id, tier_rank])
+  @@map("tier_entries")
+}

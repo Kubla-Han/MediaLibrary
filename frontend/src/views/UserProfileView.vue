@@ -1,0 +1,338 @@
+<script setup lang="ts">
+import axios from "axios";
+import { computed, onMounted, ref, watch } from "vue";
+import { RouterLink, useRoute } from "vue-router";
+import { apiClient } from "../api/client";
+import { useAuthStore } from "../stores/authStore";
+import { useFriendStore } from "../stores/friendStore";
+import type { UserProfile } from "../types/social";
+
+const props = defineProps<{
+  username: string;
+}>();
+
+const route = useRoute();
+const authStore = useAuthStore();
+const friendStore = useFriendStore();
+
+const profile = ref<UserProfile | null>(null);
+const loading = ref(false);
+const error = ref<string | null>(null);
+const actionError = ref<string | null>(null);
+const requestOverrideStatus = ref<"pending" | "accepted" | null>(null);
+
+const isOwnProfile = computed(
+  () =>
+    Boolean(authStore.user && profile.value) &&
+    authStore.user?.username === profile.value?.username,
+);
+
+const formattedJoinDate = computed(() => {
+  if (!profile.value?.created_at) return "";
+  const parsed = new Date(profile.value.created_at);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(parsed);
+});
+
+const formattedAverageRating = computed(() => {
+  const avg = profile.value?.stats.average_rating_given;
+  if (avg === null || avg === undefined) return "N/A";
+  return `${avg.toFixed(1)} / 10`;
+});
+
+const isAlreadyFriend = computed(() => {
+  if (requestOverrideStatus.value === "accepted") return true;
+  if (!profile.value) return false;
+  return friendStore.friends.some((friend) => friend.id === profile.value?.id);
+});
+
+const incomingPendingRequest = computed(() => {
+  if (!profile.value) return undefined;
+  return friendStore.pendingRequests.find(
+    (req) => req.requester.id === profile.value?.id,
+  );
+});
+
+const isRequestPending = computed(
+  () => requestOverrideStatus.value === "pending",
+);
+
+async function fetchProfile(username: string): Promise<void> {
+  loading.value = true;
+  error.value = null;
+  actionError.value = null;
+  requestOverrideStatus.value = null;
+
+  try {
+    const response = await apiClient.get<{ data: UserProfile }>(
+      `/api/users/${encodeURIComponent(username)}`,
+    );
+    profile.value = response.data.data;
+
+    if (authStore.isAuthenticated) {
+      await Promise.all([
+        friendStore.fetchFriends(),
+        friendStore.fetchPendingRequests(),
+      ]);
+    }
+  } catch (err) {
+    profile.value = null;
+    if (axios.isAxiosError(err)) {
+      const apiMsg = (
+        err.response?.data as { error?: { message?: string } } | undefined
+      )?.error?.message;
+      error.value = apiMsg ?? err.message ?? "Failed to load user profile.";
+    } else if (err instanceof Error) {
+      error.value = err.message;
+    } else {
+      error.value = "Failed to load user profile.";
+    }
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function handleSendFriendRequest(): Promise<void> {
+  if (!profile.value) return;
+  actionError.value = null;
+
+  const result = await friendStore.sendFriendRequest(profile.value.id);
+  if (result.ok) {
+    requestOverrideStatus.value = "pending";
+    return;
+  }
+
+  if (result.code === "FRIEND_REQUEST_EXISTS") {
+    requestOverrideStatus.value = "pending";
+    return;
+  }
+
+  if (result.code === "ALREADY_FRIENDS") {
+    requestOverrideStatus.value = "accepted";
+    await friendStore.fetchFriends();
+    return;
+  }
+
+  actionError.value = result.message ?? "Could not send friend request.";
+}
+
+async function handleAcceptIncoming(): Promise<void> {
+  if (!incomingPendingRequest.value) return;
+  actionError.value = null;
+  const ok = await friendStore.acceptFriendRequest(
+    incomingPendingRequest.value.id,
+  );
+  if (ok) {
+    requestOverrideStatus.value = "accepted";
+  } else {
+    actionError.value = friendStore.error ?? "Could not accept friend request.";
+  }
+}
+
+onMounted(() => {
+  void fetchProfile(props.username);
+});
+
+watch(
+  () => props.username,
+  (newUsername, oldUsername) => {
+    if (newUsername !== oldUsername) {
+      void fetchProfile(newUsername);
+    }
+  },
+);
+</script>
+
+<template>
+  <section class="mx-auto max-w-4xl space-y-8">
+    <RouterLink
+      to="/"
+      class="inline-flex items-center gap-2 text-sm font-medium text-slate-400 transition hover:text-indigo-300"
+    >
+      <span>&larr;</span>
+      <span>Back to Bookshelf</span>
+    </RouterLink>
+
+    <!-- Loading Skeleton -->
+    <div
+      v-if="loading"
+      class="space-y-6 rounded-2xl border border-slate-800 bg-slate-900/70 p-6 sm:p-8"
+      aria-busy="true"
+    >
+      <div class="flex items-center gap-4">
+        <div class="h-16 w-16 animate-pulse rounded-2xl bg-slate-800" />
+        <div class="space-y-2">
+          <div class="h-7 w-44 animate-pulse rounded bg-slate-800" />
+          <div class="h-4 w-32 animate-pulse rounded bg-slate-800" />
+        </div>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="h-24 animate-pulse rounded-xl bg-slate-800" />
+        <div class="h-24 animate-pulse rounded-xl bg-slate-800" />
+      </div>
+    </div>
+
+    <!-- Error State -->
+    <div
+      v-else-if="error"
+      class="flex flex-col items-start justify-between gap-4 rounded-2xl border border-rose-500/40 bg-rose-950/30 p-6 text-sm text-rose-200 sm:flex-row sm:items-center"
+      role="alert"
+    >
+      <div class="space-y-1">
+        <p class="text-base font-semibold text-rose-100">
+          Profile unavailable
+        </p>
+        <p class="text-rose-300/90">{{ error }}</p>
+      </div>
+      <button
+        type="button"
+        class="rounded-lg bg-rose-500/20 px-4 py-2 text-xs font-semibold text-rose-100 ring-1 ring-rose-400/40 transition hover:bg-rose-500/30"
+        @click="fetchProfile(props.username)"
+      >
+        Retry
+      </button>
+    </div>
+
+    <!-- Profile Content -->
+    <template v-else-if="profile">
+      <header
+        class="flex flex-col justify-between gap-6 rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/40 p-6 sm:flex-row sm:items-center sm:p-8"
+      >
+        <div class="flex items-center gap-4">
+          <div
+            class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-indigo-600/20 text-2xl font-bold uppercase text-indigo-300 ring-1 ring-indigo-500/40"
+          >
+            {{ profile.username.slice(0, 1) }}
+          </div>
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                {{ profile.username }}
+              </h1>
+              <span
+                v-if="isOwnProfile"
+                class="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs font-semibold text-indigo-300 ring-1 ring-indigo-500/30"
+              >
+                You
+              </span>
+            </div>
+            <p class="text-sm text-slate-400">
+              Joined {{ formattedJoinDate }}
+            </p>
+          </div>
+        </div>
+
+        <!-- Friend Action Area -->
+        <div class="flex flex-col items-start gap-2 sm:items-end">
+          <template v-if="isOwnProfile">
+            <RouterLink
+              :to="{ name: 'friends' }"
+              class="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-500/70 hover:text-white"
+            >
+              Manage Friends
+            </RouterLink>
+          </template>
+
+          <template v-else-if="!authStore.isAuthenticated">
+            <RouterLink
+              :to="{ name: 'login', query: { redirect: route.fullPath } }"
+              class="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-500/70 hover:text-white"
+            >
+              Log in to add friend
+            </RouterLink>
+          </template>
+
+          <template v-else-if="isAlreadyFriend">
+            <span
+              class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-300"
+            >
+              &#10003; Friends
+            </span>
+          </template>
+
+          <template v-else-if="incomingPendingRequest">
+            <button
+              type="button"
+              :disabled="friendStore.actionLoading"
+              class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+              @click="handleAcceptIncoming"
+            >
+              {{
+                friendStore.actionLoading
+                  ? "Accepting..."
+                  : "Accept Friend Request"
+              }}
+            </button>
+          </template>
+
+          <template v-else-if="isRequestPending">
+            <span
+              class="inline-flex items-center rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-amber-300"
+            >
+              Request Pending
+            </span>
+          </template>
+
+          <template v-else>
+            <button
+              type="button"
+              :disabled="friendStore.actionLoading"
+              class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+              @click="handleSendFriendRequest"
+            >
+              <span
+                v-if="friendStore.actionLoading"
+                class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
+              />
+              <span>{{
+                friendStore.actionLoading ? "Sending..." : "Add Friend"
+              }}</span>
+            </button>
+          </template>
+
+          <p v-if="actionError" class="text-xs text-rose-300" role="alert">
+            {{ actionError }}
+          </p>
+        </div>
+      </header>
+
+      <!-- User Statistics -->
+      <section aria-labelledby="profile-stats-heading" class="space-y-4">
+        <h2
+          id="profile-stats-heading"
+          class="text-sm font-semibold uppercase tracking-wider text-slate-400"
+        >
+          Review Statistics
+        </h2>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div
+            class="rounded-2xl border border-slate-800 bg-slate-900/70 p-6"
+          >
+            <p class="text-xs font-medium uppercase tracking-wider text-slate-400">
+              Total Reviews
+            </p>
+            <p class="mt-2 text-3xl font-bold text-white">
+              {{ profile.stats.total_reviews }}
+            </p>
+          </div>
+
+          <div
+            class="rounded-2xl border border-slate-800 bg-slate-900/70 p-6"
+          >
+            <p class="text-xs font-medium uppercase tracking-wider text-slate-400">
+              Average Rating Given
+            </p>
+            <p class="mt-2 text-3xl font-bold text-amber-400">
+              {{ formattedAverageRating }}
+            </p>
+          </div>
+        </div>
+      </section>
+    </template>
+  </section>
+</template>
