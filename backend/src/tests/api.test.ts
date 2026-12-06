@@ -25,6 +25,7 @@ import {
   getItemsQuerySchema,
   itemIdParamSchema,
 } from "../schemas/item.schema";
+import { searchMetadataQuerySchema } from "../schemas/metadata.schema";
 import { upsertReviewBodySchema } from "../schemas/review.schema";
 import {
   createTierListBodySchema,
@@ -37,6 +38,7 @@ import {
   updateThemeBodySchema,
   userUsernameParamSchema,
 } from "../schemas/user.schema";
+import { searchMetadata, type FetchLike } from "../services/metadata.service";
 import { AppError } from "../utils/appError";
 import {
   generateToken,
@@ -658,5 +660,175 @@ describe("Theme settings, upload route guards & Multer error handling", () => {
     assert.equal(res.statusCode, 400);
     const err = res.body["error"] as { code: string };
     assert.equal(err.code, "UPLOAD_LIMIT_FILE_SIZE");
+  });
+});
+
+describe("External Metadata search schema, route guards & normalization", () => {
+  it("validates metadata search query params", () => {
+    const parsed = searchMetadataQuerySchema.parse({
+      query: "  Dune  ",
+      type: "movie",
+    });
+    assert.equal(parsed.query, "Dune");
+    assert.equal(parsed.type, "movie");
+
+    assert.equal(
+      searchMetadataQuerySchema.safeParse({ query: "   ", type: "book" })
+        .success,
+      false,
+    );
+    assert.equal(
+      searchMetadataQuerySchema.safeParse({ query: "Halo", type: "music" })
+        .success,
+      false,
+    );
+  });
+
+  it("enforces requireAuth and Zod query validation on GET /api/metadata/search", async () => {
+    process.env["DATABASE_URL"] ??=
+      "postgresql://postgres:postgres@localhost:5432/digital_bookshelf?schema=public";
+    process.env["JWT_SECRET"] = "test-jwt-secret";
+    const { createApp } = await import("../app");
+    const fullApp = createApp();
+
+    const unauth = await dispatchRequest(
+      fullApp,
+      "GET",
+      "/api/metadata/search?query=Dune&type=book",
+    );
+    assert.equal(unauth.statusCode, 401);
+
+    const token = generateToken({
+      id: "550e8400-e29b-41d4-a716-446655440000",
+      username: "alice",
+    });
+
+    const badType = await dispatchRequest(
+      fullApp,
+      "GET",
+      "/api/metadata/search?query=Dune&type=invalid",
+      { authorization: `Bearer ${token}` },
+    );
+    assert.equal(badType.statusCode, 400);
+
+    const emptyQuery = await dispatchRequest(
+      fullApp,
+      "GET",
+      "/api/metadata/search?query=%20&type=book",
+      { authorization: `Bearer ${token}` },
+    );
+    assert.equal(emptyQuery.statusCode, 400);
+  });
+
+  it("normalizes Google Books, TMDB, and RAWG payloads and handles missing keys", async () => {
+    const mockBookFetch: FetchLike = async () =>
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: "gb-1",
+              volumeInfo: {
+                title: "Dune",
+                description: "Desert planet saga.",
+                publishedDate: "1965-08",
+                imageLinks: {
+                  thumbnail: "http://books.google.com/books/content?id=1",
+                },
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+
+    const bookResults = await searchMetadata("book", "Dune", mockBookFetch);
+    assert.equal(bookResults.length, 1);
+    assert.deepEqual(bookResults[0], {
+      external_id: "gb-1",
+      title: "Dune",
+      description: "Desert planet saga.",
+      release_date: "1965-08-01",
+      cover_image_url: "https://books.google.com/books/content?id=1",
+    });
+
+    const prevTmdb = process.env["TMDB_API_KEY"];
+    delete process.env["TMDB_API_KEY"];
+    await assert.rejects(
+      () => searchMetadata("movie", "Dune", mockBookFetch),
+      (err: unknown) =>
+        err instanceof AppError &&
+        err.statusCode === 503 &&
+        err.code === "METADATA_API_KEY_MISSING",
+    );
+
+    process.env["TMDB_API_KEY"] = "test-tmdb-key";
+    const mockTmdbFetch: FetchLike = async () =>
+      new Response(
+        JSON.stringify({
+          results: [
+            { id: 1, media_type: "person", name: "Actor Name" },
+            {
+              id: 438631,
+              media_type: "movie",
+              title: "Dune",
+              overview: "Feature adaptation.",
+              release_date: "2021-09-15",
+              poster_path: "/d5NXSklXo0qyIYkgV94XAgMIckC.jpg",
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+
+    const movieResults = await searchMetadata("movie", "Dune", mockTmdbFetch);
+    assert.equal(movieResults.length, 1);
+    assert.deepEqual(movieResults[0], {
+      external_id: "438631",
+      title: "Dune",
+      description: "Feature adaptation.",
+      release_date: "2021-09-15",
+      cover_image_url:
+        "https://image.tmdb.org/t/p/w500/d5NXSklXo0qyIYkgV94XAgMIckC.jpg",
+    });
+    if (prevTmdb === undefined) delete process.env["TMDB_API_KEY"];
+    else process.env["TMDB_API_KEY"] = prevTmdb;
+
+    const prevRawg = process.env["RAWG_API_KEY"];
+    delete process.env["RAWG_API_KEY"];
+    await assert.rejects(
+      () => searchMetadata("game", "Hades", mockBookFetch),
+      (err: unknown) =>
+        err instanceof AppError &&
+        err.statusCode === 503 &&
+        err.code === "METADATA_API_KEY_MISSING",
+    );
+
+    process.env["RAWG_API_KEY"] = "test-rawg-key";
+    const mockRawgFetch: FetchLike = async () =>
+      new Response(
+        JSON.stringify({
+          results: [
+            {
+              id: 3498,
+              name: "Hades",
+              released: "2020-09-17",
+              background_image: "https://media.rawg.io/media/games/hades.jpg",
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+
+    const gameResults = await searchMetadata("game", "Hades", mockRawgFetch);
+    assert.equal(gameResults.length, 1);
+    assert.deepEqual(gameResults[0], {
+      external_id: "3498",
+      title: "Hades",
+      description: null,
+      release_date: "2020-09-17",
+      cover_image_url: "https://media.rawg.io/media/games/hades.jpg",
+    });
+    if (prevRawg === undefined) delete process.env["RAWG_API_KEY"];
+    else process.env["RAWG_API_KEY"] = prevRawg;
   });
 });
