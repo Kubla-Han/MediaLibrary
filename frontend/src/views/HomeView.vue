@@ -126,6 +126,40 @@ watch(searchQuery, () => {
       v-else-if="itemStore.items.length === 0 && !itemStore.error"
       class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--panel-soft-bg)] px-6 py-16 text-center"
     >
+      <div
+        class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--app-bg)] text-indigo-300"
+      >
+        <svg
+          v-if="searchQuery"
+          xmlns="http://www.w3.org/2000/svg"
+          class="h-7 w-7"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="1.5"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"
+          />
+        </svg>
+        <svg
+          v-else
+          xmlns="http://www.w3.org/2000/svg"
+          class="h-7 w-7"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="1.5"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+          />
+        </svg>
+      </div>
       <template v-if="searchQuery">
         <p class="text-base font-semibold text-slate-200">
           No media found matching '{{ searchQuery }}'
@@ -146,9 +180,7 @@ watch(searchQuery, () => {
           Your digital bookshelf is empty
         </p>
         <p class="mt-1 max-w-md text-sm text-slate-400">
-          No media items have been added yet. Create an item via
-          <code class="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-indigo-300">POST /api/items</code>
-          to see it here.
+          Pick a folder from the navigation bar above and add your first book, movie, or game to get started.
         </p>
       </template>
     </div>

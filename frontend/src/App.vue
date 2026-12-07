@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import { apiClient } from "./api/client";
+import ToastContainer from "./components/ToastContainer.vue";
 import { useAuthStore } from "./stores/authStore";
 import { useFeedStore } from "./stores/feedStore";
 import { useFolderStore } from "./stores/folderStore";
@@ -406,7 +407,11 @@ async function handleLogout(): Promise<void> {
     </header>
 
     <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
-      <RouterView />
+      <RouterView v-slot="{ Component }">
+        <Transition name="page" mode="out-in">
+          <component :is="Component" :key="route.path" />
+        </Transition>
+      </RouterView>
     </main>
 
     <footer class="border-t border-[var(--border-color)] bg-[var(--app-bg)] py-6 text-center text-xs text-slate-500">
@@ -503,5 +508,6 @@ async function handleLogout(): Promise<void> {
       </div>
     </div>
     </div>
+    <ToastContainer />
   </div>
 </template>

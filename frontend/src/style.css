@@ -250,3 +250,39 @@ body.light {
 .light .text-indigo-400 {
   color: var(--color-indigo-600);
 }
+
+/* Route page transition animations */
+.page-enter-active,
+.page-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+/* Toast queue transition animations */
+.toast-enter-active,
+.toast-leave-active {
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease;
+}
+
+.toast-enter-from {
+  opacity: 0;
+  transform: translateY(12px) scale(0.96);
+}
+
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(24px);
+}

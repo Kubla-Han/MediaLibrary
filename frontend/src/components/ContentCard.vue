@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
+import SkeletonLoader from "./SkeletonLoader.vue";
 import type { MediaItem } from "../types/media";
 
 const props = defineProps<{
@@ -8,6 +9,15 @@ const props = defineProps<{
 }>();
 
 const imageFailed = ref(false);
+const imageLoaded = ref(false);
+
+watch(
+  () => props.item.cover_image_url,
+  () => {
+    imageFailed.value = false;
+    imageLoaded.value = false;
+  },
+);
 
 const folderLabel = computed(() => props.item.folder?.name ?? "Shelf");
 
@@ -27,8 +37,13 @@ const formattedRating = computed(() => {
   return props.item.average_rating.toFixed(1);
 });
 
+function handleImageLoad() {
+  imageLoaded.value = true;
+}
+
 function handleImageError() {
   imageFailed.value = true;
+  imageLoaded.value = true;
 }
 </script>
 
@@ -38,14 +53,22 @@ function handleImageError() {
     class="group flex flex-col overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--panel-bg)] shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-500/60 hover:shadow-lg hover:shadow-indigo-950/30"
   >
     <div class="relative aspect-[2/3] w-full overflow-hidden bg-slate-800">
-      <img
-        v-if="item.cover_image_url && !imageFailed"
-        :src="item.cover_image_url"
-        :alt="item.title"
-        loading="lazy"
-        class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-        @error="handleImageError"
-      />
+      <template v-if="item.cover_image_url && !imageFailed">
+        <SkeletonLoader
+          v-if="!imageLoaded"
+          class="absolute inset-0 h-full w-full"
+          rounded-class="rounded-none"
+        />
+        <img
+          :src="item.cover_image_url"
+          :alt="item.title"
+          loading="lazy"
+          class="h-full w-full object-cover transition-all duration-300 group-hover:scale-105"
+          :class="imageLoaded ? 'opacity-100' : 'opacity-0'"
+          @load="handleImageLoad"
+          @error="handleImageError"
+        />
+      </template>
       <div
         v-else
         class="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-800 to-slate-900 px-4 text-center text-slate-500"

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
+import SkeletonLoader from "../components/SkeletonLoader.vue";
 import { useFeedStore } from "../stores/feedStore";
 import type { ActivityActionType } from "../types/feed";
 import type { TrackingStatusValue } from "../types/media";
 
 const feedStore = useFeedStore();
 const brokenThumbs = ref<Set<string>>(new Set());
+const loadedThumbs = ref<Set<string>>(new Set());
 
 const STATUS_META: Record<
   TrackingStatusValue,
@@ -80,10 +82,17 @@ function formatRelativeTime(isoDate: string): string {
   }).format(date);
 }
 
+function markThumbLoaded(activityId: string): void {
+  const next = new Set(loadedThumbs.value);
+  next.add(activityId);
+  loadedThumbs.value = next;
+}
+
 function markThumbBroken(activityId: string): void {
   const next = new Set(brokenThumbs.value);
   next.add(activityId);
   brokenThumbs.value = next;
+  markThumbLoaded(activityId);
 }
 
 onMounted(() => {
@@ -163,7 +172,25 @@ onMounted(() => {
       v-else-if="feedStore.activities.length === 0"
       class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--panel-soft-bg)] px-6 py-16 text-center"
     >
-      <h2 class="text-base font-semibold text-white">No activity yet</h2>
+      <div
+        class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--app-bg)] text-indigo-300"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="h-7 w-7"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="1.5"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+          />
+        </svg>
+      </div>
+      <h2 class="text-base font-semibold text-white">Your feed is quiet</h2>
       <p class="mt-1.5 max-w-md text-sm text-slate-400">
         Rate items, update your tracking status, create a tier list, or connect with friends to see updates appear here.
       </p>
@@ -176,7 +203,7 @@ onMounted(() => {
         </RouterLink>
         <RouterLink
           :to="{ name: 'friends' }"
-          class="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-800"
+          class="rounded-xl border border-[var(--border-subtle)] bg-[var(--panel-bg)] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-800"
         >
           Manage Friends
         </RouterLink>
@@ -374,13 +401,22 @@ onMounted(() => {
               !brokenThumbs.has(activity.id)
             "
             :to="{ name: 'item-detail', params: { id: activity.item.id } }"
-            class="hidden h-16 w-11 shrink-0 overflow-hidden rounded-lg border border-slate-800 bg-slate-950 sm:block"
+            class="relative hidden h-16 w-11 shrink-0 overflow-hidden rounded-lg border border-[var(--border-color)] bg-[var(--app-bg)] sm:block"
           >
+            <SkeletonLoader
+              v-if="!loadedThumbs.has(activity.id)"
+              class="absolute inset-0 h-full w-full"
+              rounded-class="rounded-none"
+            />
             <img
               :src="activity.item.cover_image_url"
               :alt="activity.item.title"
               loading="lazy"
-              class="h-full w-full object-cover"
+              class="h-full w-full object-cover transition-opacity duration-300"
+              :class="
+                loadedThumbs.has(activity.id) ? 'opacity-100' : 'opacity-0'
+              "
+              @load="markThumbLoaded(activity.id)"
               @error="markThumbBroken(activity.id)"
             />
           </RouterLink>

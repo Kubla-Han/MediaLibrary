@@ -3,6 +3,7 @@ import axios from "axios";
 import { ref, watch } from "vue";
 import { apiClient } from "../api/client";
 import { useItemStore } from "../stores/itemStore";
+import { useToastStore } from "../stores/toastStore";
 import type {
   MediaItem,
   MetadataSearchResult,
@@ -21,6 +22,7 @@ const emit = defineEmits<{
 }>();
 
 const itemStore = useItemStore();
+const toastStore = useToastStore();
 
 const METADATA_TYPE_OPTIONS: ReadonlyArray<{
   value: MetadataSearchType;
@@ -133,7 +135,9 @@ async function handleSearch(): Promise<void> {
     hasSearched.value = true;
   } catch (err) {
     searchResults.value = [];
-    searchError.value = extractSearchErrorMessage(err);
+    const msg = extractSearchErrorMessage(err);
+    searchError.value = msg;
+    toastStore.error(msg);
   } finally {
     searching.value = false;
   }
@@ -215,8 +219,11 @@ async function handleSubmit(): Promise<void> {
     });
 
     if (created) {
+      toastStore.success(`"${created.title}" added to ${props.folderName}.`);
       emit("created", created);
       emit("close");
+    } else if (itemStore.error) {
+      toastStore.error(itemStore.error);
     }
   } finally {
     submitting.value = false;
