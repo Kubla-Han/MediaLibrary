@@ -3,12 +3,14 @@ import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import { apiClient } from "./api/client";
 import { useAuthStore } from "./stores/authStore";
+import { useFeedStore } from "./stores/feedStore";
 import { useFolderStore } from "./stores/folderStore";
 import { useFriendStore } from "./stores/friendStore";
 
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
+const feedStore = useFeedStore();
 const folderStore = useFolderStore();
 const friendStore = useFriendStore();
 
@@ -146,6 +148,7 @@ async function handleCreateFolder(): Promise<void> {
 
 async function handleLogout(): Promise<void> {
   authStore.logout();
+  feedStore.clearFeed();
   friendStore.clearFriendState();
   if (route.meta["requiresAuth"]) {
     await router.push({ name: "home" });
@@ -331,18 +334,29 @@ async function handleLogout(): Promise<void> {
             + New Folder
           </button>
 
-          <RouterLink
-            v-if="firstFolderSlug"
-            :to="{ name: 'tier-category', params: { slug: firstFolderSlug } }"
-            :class="
-              route.name === 'tier-category' || route.name === 'tier-list'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-indigo-300 hover:bg-slate-800 hover:text-white'
-            "
-            class="ml-auto shrink-0 rounded-lg border border-indigo-500/30 px-3 py-1.5 text-sm font-medium transition"
-          >
-            Tier Lists
-          </RouterLink>
+          <div class="ml-auto flex shrink-0 items-center gap-1.5">
+            <RouterLink
+              v-if="authStore.isAuthenticated"
+              :to="{ name: 'feed' }"
+              active-class="bg-indigo-600 text-white shadow-sm"
+              class="shrink-0 rounded-lg border border-slate-700/80 px-3 py-1.5 text-sm font-medium text-slate-200 transition hover:border-indigo-500/60 hover:bg-slate-800 hover:text-white"
+            >
+              Feed
+            </RouterLink>
+
+            <RouterLink
+              v-if="firstFolderSlug"
+              :to="{ name: 'tier-category', params: { slug: firstFolderSlug } }"
+              :class="
+                route.name === 'tier-category' || route.name === 'tier-list'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-indigo-300 hover:bg-slate-800 hover:text-white'
+              "
+              class="shrink-0 rounded-lg border border-indigo-500/30 px-3 py-1.5 text-sm font-medium transition"
+            >
+              Tier Lists
+            </RouterLink>
+          </div>
         </nav>
       </div>
     </header>

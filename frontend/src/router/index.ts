@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import CategoryView from "../views/CategoryView.vue";
+import FeedView from "../views/FeedView.vue";
 import FriendsView from "../views/FriendsView.vue";
 import HomeView from "../views/HomeView.vue";
 import ItemDetailView from "../views/ItemDetailView.vue";
@@ -43,6 +44,12 @@ const router = createRouter({
       path: "/friends",
       name: "friends",
       component: FriendsView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: "/feed",
+      name: "feed",
+      component: FeedView,
       meta: { requiresAuth: true },
     },
     {
