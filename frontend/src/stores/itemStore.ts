@@ -4,10 +4,12 @@ import { ref } from "vue";
 import { apiClient } from "../api/client";
 import type {
   CreateItemPayload,
+  ItemStatusRecord,
   MediaItem,
   MediaItemDetail,
   PaginatedItemsResponse,
   PaginationMeta,
+  TrackingStatusValue,
   UpsertReviewPayload,
 } from "../types/media";
 
@@ -37,6 +39,8 @@ export const useItemStore = defineStore("items", () => {
   const loading = ref(false);
   const detailLoading = ref(false);
   const error = ref<string | null>(null);
+  const statusUpdating = ref(false);
+  const statusError = ref<string | null>(null);
 
   async function fetchItems(params: FetchItemsParams = {}): Promise<void> {
     loading.value = true;
@@ -116,6 +120,59 @@ export const useItemStore = defineStore("items", () => {
     error.value = null;
   }
 
+  function clearStatusError(): void {
+    statusError.value = null;
+  }
+
+  async function updateItemStatus(
+    itemId: string,
+    status: TrackingStatusValue,
+  ): Promise<ItemStatusRecord | null> {
+    statusUpdating.value = true;
+    statusError.value = null;
+
+    try {
+      const response = await apiClient.put<{ data: ItemStatusRecord }>(
+        `/api/items/${itemId}/status`,
+        { status },
+      );
+      const updatedStatus = response.data.data;
+      if (currentItem.value?.id === itemId) {
+        currentItem.value = {
+          ...currentItem.value,
+          user_status: updatedStatus,
+        };
+      }
+      return updatedStatus;
+    } catch (err) {
+      statusError.value = extractErrorMessage(err);
+      return null;
+    } finally {
+      statusUpdating.value = false;
+    }
+  }
+
+  async function deleteItemStatus(itemId: string): Promise<boolean> {
+    statusUpdating.value = true;
+    statusError.value = null;
+
+    try {
+      await apiClient.delete(`/api/items/${itemId}/status`);
+      if (currentItem.value?.id === itemId) {
+        currentItem.value = {
+          ...currentItem.value,
+          user_status: null,
+        };
+      }
+      return true;
+    } catch (err) {
+      statusError.value = extractErrorMessage(err);
+      return false;
+    } finally {
+      statusUpdating.value = false;
+    }
+  }
+
   return {
     items,
     currentItem,
@@ -123,10 +180,15 @@ export const useItemStore = defineStore("items", () => {
     loading,
     detailLoading,
     error,
+    statusUpdating,
+    statusError,
     fetchItems,
     fetchItemById,
     createItem,
     submitReview,
+    updateItemStatus,
+    deleteItemStatus,
     clearError,
+    clearStatusError,
   };
 });

@@ -35,10 +35,26 @@ export interface MediaItem {
   review_count?: number;
 }
 
+export type TrackingStatusValue =
+  | "PLAN_TO_WATCH"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "DROPPED";
+
+export interface ItemStatusRecord {
+  id: string;
+  user_id: string;
+  item_id: string;
+  status: TrackingStatusValue;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface MediaItemDetail extends MediaItem {
   average_rating: number | null;
   review_count: number;
   reviews: ReviewItem[];
+  user_status?: ItemStatusRecord | null;
 }
 
 export interface PaginationMeta {

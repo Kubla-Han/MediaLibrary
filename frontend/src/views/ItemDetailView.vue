@@ -3,9 +3,48 @@ import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import { useAuthStore } from "../stores/authStore";
 import { useItemStore } from "../stores/itemStore";
+import type { TrackingStatusValue } from "../types/media";
 
 const RATING_SCALE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 const MAX_REVIEW_LENGTH = 5000;
+
+interface TrackingStatusOption {
+  value: TrackingStatusValue;
+  label: string;
+  activeClass: string;
+  dotClass: string;
+}
+
+const TRACKING_STATUS_OPTIONS: ReadonlyArray<TrackingStatusOption> = [
+  {
+    value: "PLAN_TO_WATCH",
+    label: "Plan to Watch/Play",
+    activeClass:
+      "border-sky-500/50 bg-sky-500/15 text-sky-200 ring-1 ring-sky-500/30",
+    dotClass: "bg-sky-400",
+  },
+  {
+    value: "IN_PROGRESS",
+    label: "In Progress",
+    activeClass:
+      "border-amber-500/50 bg-amber-500/15 text-amber-200 ring-1 ring-amber-500/30",
+    dotClass: "bg-amber-400",
+  },
+  {
+    value: "COMPLETED",
+    label: "Completed",
+    activeClass:
+      "border-emerald-500/50 bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/30",
+    dotClass: "bg-emerald-400",
+  },
+  {
+    value: "DROPPED",
+    label: "Dropped",
+    activeClass:
+      "border-rose-500/50 bg-rose-500/15 text-rose-200 ring-1 ring-rose-500/30",
+    dotClass: "bg-rose-400",
+  },
+];
 
 const props = defineProps<{
   id: string;
@@ -65,12 +104,31 @@ const hasExistingUserReview = computed(() => {
   );
 });
 
+const currentTrackingStatus = computed<TrackingStatusValue | null>(
+  () => item.value?.user_status?.status ?? null,
+);
+
+async function handleSelectTrackingStatus(
+  status: TrackingStatusValue,
+): Promise<void> {
+  if (!item.value || itemStore.statusUpdating) return;
+  if (currentTrackingStatus.value === status) return;
+  await itemStore.updateItemStatus(item.value.id, status);
+}
+
+async function handleClearTrackingStatus(): Promise<void> {
+  if (!item.value || itemStore.statusUpdating) return;
+  if (!currentTrackingStatus.value) return;
+  await itemStore.deleteItemStatus(item.value.id);
+}
+
 async function loadItem(itemId: string): Promise<void> {
   imageFailed.value = false;
   validationError.value = null;
   submitSuccess.value = false;
   rating.value = null;
   reviewText.value = "";
+  itemStore.clearStatusError();
   await itemStore.fetchItemById(itemId);
 }
 
@@ -318,6 +376,70 @@ watch(
                 {{ item.review_count }}
                 {{ item.review_count === 1 ? "review" : "reviews" }}
               </span>
+            </div>
+
+            <!-- Tracking Status Controls (Authenticated Users) -->
+            <div
+              v-if="authStore.isAuthenticated"
+              class="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/50 p-3.5"
+              aria-labelledby="tracking-status-heading"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <h2
+                  id="tracking-status-heading"
+                  class="text-xs font-semibold uppercase tracking-wider text-slate-400"
+                >
+                  My Tracking Status
+                </h2>
+                <button
+                  v-if="currentTrackingStatus"
+                  type="button"
+                  :disabled="itemStore.statusUpdating"
+                  class="text-xs font-medium text-slate-400 underline-offset-2 transition hover:text-slate-200 hover:underline disabled:opacity-50"
+                  @click="handleClearTrackingStatus"
+                >
+                  Clear Status
+                </button>
+              </div>
+
+              <div
+                class="flex flex-wrap gap-2"
+                role="group"
+                aria-label="Set item tracking status"
+              >
+                <button
+                  v-for="option in TRACKING_STATUS_OPTIONS"
+                  :key="option.value"
+                  type="button"
+                  :disabled="itemStore.statusUpdating"
+                  :aria-pressed="currentTrackingStatus === option.value"
+                  class="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-60"
+                  :class="
+                    currentTrackingStatus === option.value
+                      ? option.activeClass
+                      : 'border-slate-700/80 bg-slate-900 text-slate-300 hover:border-slate-600 hover:bg-slate-800'
+                  "
+                  @click="handleSelectTrackingStatus(option.value)"
+                >
+                  <span
+                    class="h-2 w-2 rounded-full"
+                    :class="
+                      currentTrackingStatus === option.value
+                        ? option.dotClass
+                        : 'bg-slate-600'
+                    "
+                  />
+                  <span>{{ option.label }}</span>
+                </button>
+              </div>
+
+              <p
+                v-if="itemStore.statusError"
+                class="text-xs text-rose-300"
+                role="alert"
+              >
+                {{ itemStore.statusError }}
+              </p>
             </div>
 
             <div class="space-y-2 pt-2">

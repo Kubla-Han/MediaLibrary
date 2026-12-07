@@ -27,6 +27,7 @@ import {
 } from "../schemas/item.schema";
 import { searchMetadataQuerySchema } from "../schemas/metadata.schema";
 import { upsertReviewBodySchema } from "../schemas/review.schema";
+import { upsertItemStatusBodySchema } from "../schemas/status.schema";
 import {
   createTierListBodySchema,
   tierListFolderParamSchema,
@@ -849,5 +850,77 @@ describe("External Metadata search schema, route guards & normalization", () => 
     });
     if (prevRawg === undefined) delete process.env["RAWG_API_KEY"];
     else process.env["RAWG_API_KEY"] = prevRawg;
+  });
+});
+
+describe("ItemStatus schema and route guards", () => {
+  it("validates ItemStatus enum values", () => {
+    for (const status of [
+      "PLAN_TO_WATCH",
+      "IN_PROGRESS",
+      "COMPLETED",
+      "DROPPED",
+    ] as const) {
+      const parsed = upsertItemStatusBodySchema.parse({ status });
+      assert.equal(parsed.status, status);
+    }
+
+    assert.equal(
+      upsertItemStatusBodySchema.safeParse({ status: "WATCHING" }).success,
+      false,
+    );
+    assert.equal(upsertItemStatusBodySchema.safeParse({}).success, false);
+  });
+
+  it("enforces requireAuth and Zod validation on /api/items/:id/status and optionalAuth on GET /api/items/:id", async () => {
+    process.env["DATABASE_URL"] ??=
+      "postgresql://postgres:postgres@localhost:5432/digital_bookshelf?schema=public";
+    process.env["JWT_SECRET"] = "test-jwt-secret";
+    const { createApp } = await import("../app");
+    const fullApp = createApp();
+
+    const itemId = "550e8400-e29b-41d4-a716-446655440000";
+    const token = generateToken({
+      id: "550e8400-e29b-41d4-a716-446655440001",
+      username: "alice",
+    });
+
+    const unauthPut = await dispatchRequest(
+      fullApp,
+      "PUT",
+      `/api/items/${itemId}/status`,
+    );
+    assert.equal(unauthPut.statusCode, 401);
+
+    const unauthDelete = await dispatchRequest(
+      fullApp,
+      "DELETE",
+      `/api/items/${itemId}/status`,
+    );
+    assert.equal(unauthDelete.statusCode, 401);
+
+    const badStatusBody = await dispatchRequest(
+      fullApp,
+      "PUT",
+      `/api/items/${itemId}/status`,
+      { authorization: `Bearer ${token}` },
+    );
+    assert.equal(badStatusBody.statusCode, 400);
+
+    const badItemUuid = await dispatchRequest(
+      fullApp,
+      "DELETE",
+      "/api/items/not-a-uuid/status",
+      { authorization: `Bearer ${token}` },
+    );
+    assert.equal(badItemUuid.statusCode, 400);
+
+    const malformedGetAuth = await dispatchRequest(
+      fullApp,
+      "GET",
+      `/api/items/${itemId}`,
+      { authorization: "Bearer bad-token" },
+    );
+    assert.equal(malformedGetAuth.statusCode, 401);
   });
 });

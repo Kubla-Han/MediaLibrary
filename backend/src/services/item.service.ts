@@ -72,9 +72,10 @@ export async function listItems(
 }
 
 /**
- * Fetches a single media item by UUID along with its folder, average rating, and latest 5 reviews.
+ * Fetches a single media item by UUID along with its folder, average rating,
+ * latest 5 reviews, and optional current user's tracking status.
  */
-export async function getItemById(id: string) {
+export async function getItemById(id: string, currentUserId?: string) {
   const [item, ratingStats] = await prisma.$transaction([
     prisma.item.findUnique({
       where: { id },
@@ -112,6 +113,17 @@ export async function getItemById(id: string) {
     throw new AppError(404, "Item not found.", "ITEM_NOT_FOUND");
   }
 
+  const userStatus = currentUserId
+    ? await prisma.itemStatus.findUnique({
+        where: {
+          user_id_item_id: {
+            user_id: currentUserId,
+            item_id: id,
+          },
+        },
+      })
+    : null;
+
   const rawAvg = ratingStats._avg.rating;
   const average_rating =
     rawAvg !== null ? Math.round(rawAvg * 100) / 100 : null;
@@ -120,6 +132,7 @@ export async function getItemById(id: string) {
     ...item,
     average_rating,
     review_count: ratingStats._count.rating,
+    user_status: userStatus,
   };
 }
 

@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { getOptionalAuthenticatedUser } from "../middlewares/auth.middleware";
 import { getValidated } from "../middlewares/validate";
 import type {
   CreateItemBody,
@@ -31,7 +32,8 @@ export async function getItemByIdHandler(
   res: Response,
 ): Promise<void> {
   const { params } = getValidated<unknown, unknown, ItemIdParam>(res);
-  const item = await getItemById(params.id);
+  const currentUser = getOptionalAuthenticatedUser(res);
+  const item = await getItemById(params.id, currentUser?.id);
   res.status(200).json({ data: item });
 }
 

@@ -4,6 +4,7 @@ import {
   getItemByIdHandler,
   getItemsHandler,
 } from "../controllers/item.controller";
+import { optionalAuth } from "../middlewares/auth.middleware";
 import { validate } from "../middlewares/validate";
 import {
   createItemBodySchema,
@@ -21,6 +22,7 @@ itemRouter.get(
 
 itemRouter.get(
   "/:id",
+  optionalAuth,
   validate({ params: itemIdParamSchema }),
   getItemByIdHandler,
 );
