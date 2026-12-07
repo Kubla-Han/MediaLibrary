@@ -2,6 +2,60 @@
 
 @custom-variant light (&:where(.light, .light *));
 
+/* Dynamic Color Theme Accent Tokens (driven by data-theme attribute) */
+:root,
+[data-theme="indigo"] {
+  --color-indigo-200: oklch(87% 0.065 274.039);
+  --color-indigo-300: oklch(78.5% 0.115 274.713);
+  --color-indigo-400: oklch(67.3% 0.182 276.935);
+  --color-indigo-500: oklch(58.5% 0.233 277.117);
+  --color-indigo-600: oklch(51.1% 0.262 276.966);
+  --color-indigo-700: oklch(45.7% 0.24 277.023);
+  --color-indigo-950: oklch(25.7% 0.09 281.288);
+  --accent-primary: var(--color-indigo-600);
+  --accent-hover: var(--color-indigo-500);
+  --accent-text: var(--color-indigo-300);
+}
+
+[data-theme="emerald"] {
+  --color-indigo-200: oklch(90.5% 0.093 164.15);
+  --color-indigo-300: oklch(84.5% 0.143 164.978);
+  --color-indigo-400: oklch(76.5% 0.177 163.223);
+  --color-indigo-500: oklch(69.6% 0.17 162.48);
+  --color-indigo-600: oklch(59.6% 0.145 163.225);
+  --color-indigo-700: oklch(50.8% 0.118 165.612);
+  --color-indigo-950: oklch(26.2% 0.051 172.552);
+  --accent-primary: var(--color-indigo-600);
+  --accent-hover: var(--color-indigo-500);
+  --accent-text: var(--color-indigo-300);
+}
+
+[data-theme="amber"] {
+  --color-indigo-200: oklch(92.4% 0.12 95.746);
+  --color-indigo-300: oklch(87.9% 0.169 91.605);
+  --color-indigo-400: oklch(82.8% 0.189 84.429);
+  --color-indigo-500: oklch(76.9% 0.188 70.08);
+  --color-indigo-600: oklch(66.6% 0.179 58.318);
+  --color-indigo-700: oklch(55.5% 0.163 48.998);
+  --color-indigo-950: oklch(27.9% 0.077 45.635);
+  --accent-primary: var(--color-indigo-600);
+  --accent-hover: var(--color-indigo-500);
+  --accent-text: var(--color-indigo-300);
+}
+
+[data-theme="rose"] {
+  --color-indigo-200: oklch(89.2% 0.058 10.001);
+  --color-indigo-300: oklch(81% 0.117 11.638);
+  --color-indigo-400: oklch(71.2% 0.194 13.428);
+  --color-indigo-500: oklch(64.5% 0.246 16.439);
+  --color-indigo-600: oklch(58.6% 0.253 17.585);
+  --color-indigo-700: oklch(51.4% 0.222 16.935);
+  --color-indigo-950: oklch(27.1% 0.105 12.094);
+  --accent-primary: var(--color-indigo-600);
+  --accent-hover: var(--color-indigo-500);
+  --accent-text: var(--color-indigo-300);
+}
+
 /* Global subtle scrollbar styling blending into dark slate-950 / slate-900 */
 * {
   scrollbar-width: thin;
@@ -113,9 +167,9 @@ body.light {
 }
 
 .light .text-indigo-300 {
-  color: #4338ca;
+  color: var(--color-indigo-700);
 }
 
 .light .text-indigo-400 {
-  color: #4f46e5;
+  color: var(--color-indigo-600);
 }

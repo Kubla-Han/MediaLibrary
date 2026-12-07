@@ -28,9 +28,9 @@ const firstFolderSlug = computed(
 );
 
 const isLightTheme = computed(() => authStore.user?.theme === "light");
+const activeColorTheme = computed(() => authStore.user?.color_theme || "indigo");
 
-const resolvedBackgroundUrl = computed(() => {
-  const raw = authStore.user?.custom_bg_url;
+function resolveUploadUrl(raw?: string | null): string | null {
   if (!raw) return null;
   if (raw.startsWith("http://") || raw.startsWith("https://")) {
     return raw;
@@ -39,7 +39,15 @@ const resolvedBackgroundUrl = computed(() => {
     apiClient.defaults.baseURL ?? "http://localhost:3000"
   ).replace(/\/+$/, "");
   return `${baseUrl}${raw.startsWith("/") ? "" : "/"}${raw}`;
-});
+}
+
+const resolvedBackgroundUrl = computed(() =>
+  resolveUploadUrl(authStore.user?.custom_bg_url),
+);
+
+const resolvedAvatarUrl = computed(() =>
+  resolveUploadUrl(authStore.user?.avatar_url),
+);
 
 const appContainerStyle = computed(() => {
   if (!resolvedBackgroundUrl.value) return undefined;
@@ -57,10 +65,24 @@ function syncRootThemeClass(light: boolean): void {
   document.body.classList.toggle("light", light);
 }
 
+function syncRootColorTheme(colorTheme: string): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.setAttribute("data-theme", colorTheme);
+  document.body.setAttribute("data-theme", colorTheme);
+}
+
 watch(
   isLightTheme,
   (light) => {
     syncRootThemeClass(light);
+  },
+  { immediate: true },
+);
+
+watch(
+  activeColorTheme,
+  (colorTheme) => {
+    syncRootColorTheme(colorTheme);
   },
   { immediate: true },
 );
@@ -262,7 +284,14 @@ async function handleLogout(): Promise<void> {
                 class="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1.5 transition hover:border-indigo-500/60"
                 title="View your profile"
               >
+                <img
+                  v-if="resolvedAvatarUrl"
+                  :src="resolvedAvatarUrl"
+                  :alt="authStore.user.username"
+                  class="h-6 w-6 rounded-full object-cover"
+                />
                 <span
+                  v-else
                   class="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold uppercase text-indigo-300"
                 >
                   {{ authStore.user.username.slice(0, 1) }}

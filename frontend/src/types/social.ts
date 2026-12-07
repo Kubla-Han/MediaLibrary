@@ -1,3 +1,5 @@
+import type { ProfileVisibility } from "./auth";
+
 export interface UserProfileStats {
   total_reviews: number;
   average_rating_given: number | null;
@@ -6,6 +8,9 @@ export interface UserProfileStats {
 export interface UserProfile {
   id: string;
   username: string;
+  avatar_url: string | null;
+  bio: string;
+  profile_visibility: ProfileVisibility;
   created_at: string;
   stats: UserProfileStats;
 }

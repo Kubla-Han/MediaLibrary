@@ -12,6 +12,7 @@ import type {
   AuthUser,
   LoginPayload,
   RegisterPayload,
+  UpdateSettingsPayload,
   UpdateThemePayload,
 } from "../types/auth";
 
@@ -24,6 +25,11 @@ function loadStoredUser(): AuthUser | null {
       ...parsed,
       theme: parsed.theme ?? "dark",
       custom_bg_url: parsed.custom_bg_url ?? null,
+      avatar_url: parsed.avatar_url ?? null,
+      bio: parsed.bio ?? "",
+      profile_visibility: parsed.profile_visibility ?? "PUBLIC",
+      color_theme: parsed.color_theme ?? "indigo",
+      default_layout: parsed.default_layout ?? "GRID",
     };
   } catch {
     localStorage.removeItem(AUTH_USER_STORAGE_KEY);
@@ -152,6 +158,27 @@ export const useAuthStore = defineStore("auth", () => {
     }
   }
 
+  async function updateSettings(
+    payload: UpdateSettingsPayload,
+  ): Promise<boolean> {
+    loading.value = true;
+    error.value = null;
+
+    try {
+      const response = await apiClient.put<{ data: AuthUser }>(
+        "/api/users/me/settings",
+        payload,
+      );
+      persistUser(response.data.data);
+      return true;
+    } catch (err) {
+      error.value = extractAuthError(err);
+      return false;
+    } finally {
+      loading.value = false;
+    }
+  }
+
   function logout(): void {
     error.value = null;
     clearSession();
@@ -171,6 +198,7 @@ export const useAuthStore = defineStore("auth", () => {
     register,
     fetchMe,
     updateTheme,
+    updateSettings,
     logout,
     clearError,
   };
