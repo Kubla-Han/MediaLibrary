@@ -2,11 +2,13 @@ import { Router } from "express";
 import {
   getMyProfileHandler,
   getUserProfileHandler,
+  updateMySettingsHandler,
   updateMyThemeHandler,
 } from "../controllers/user.controller";
-import { requireAuth } from "../middlewares/auth.middleware";
+import { optionalAuth, requireAuth } from "../middlewares/auth.middleware";
 import { validate } from "../middlewares/validate";
 import {
+  updateSettingsBodySchema,
   updateThemeBodySchema,
   userUsernameParamSchema,
 } from "../schemas/user.schema";
@@ -22,8 +24,16 @@ userRouter.put(
   updateMyThemeHandler,
 );
 
+userRouter.put(
+  "/me/settings",
+  requireAuth,
+  validate({ body: updateSettingsBodySchema }),
+  updateMySettingsHandler,
+);
+
 userRouter.get(
   "/:username",
+  optionalAuth,
   validate({ params: userUsernameParamSchema }),
   getUserProfileHandler,
 );

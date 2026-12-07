@@ -1,3 +1,7 @@
+import type {
+  ProfileVisibility,
+  ViewLayout,
+} from "../generated/prisma/client";
 import { prisma } from "../prisma/client";
 import type { LoginBody, RegisterBody } from "../schemas/auth.schema";
 import { AppError } from "../utils/appError";
@@ -9,6 +13,11 @@ export interface PublicUser {
   email: string;
   theme: string;
   custom_bg_url: string | null;
+  avatar_url: string | null;
+  bio: string;
+  profile_visibility: ProfileVisibility;
+  color_theme: string;
+  default_layout: ViewLayout;
   created_at: Date;
   updated_at: Date;
 }
@@ -37,6 +46,11 @@ export async function registerUser(input: RegisterBody): Promise<AuthResult> {
       email: true,
       theme: true,
       custom_bg_url: true,
+      avatar_url: true,
+      bio: true,
+      profile_visibility: true,
+      color_theme: true,
+      default_layout: true,
       created_at: true,
       updated_at: true,
     },

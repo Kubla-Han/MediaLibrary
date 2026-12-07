@@ -28,15 +28,31 @@ enum ActivityActionType {
   CREATED_TIERLIST
 }
 
+enum ProfileVisibility {
+  PUBLIC
+  FRIENDS_ONLY
+  PRIVATE
+}
+
+enum ViewLayout {
+  GRID
+  LIST
+}
+
 model User {
-  id            String   @id @default(uuid()) @db.Uuid
-  username      String   @unique @db.VarChar(50)
-  email         String   @unique @db.VarChar(255)
-  password_hash String
-  theme         String   @default("dark") @db.VarChar(50)
-  custom_bg_url String?  @db.VarChar(2048)
-  created_at    DateTime @default(now())
-  updated_at    DateTime @updatedAt
+  id                 String            @id @default(uuid()) @db.Uuid
+  username           String            @unique @db.VarChar(50)
+  email              String            @unique @db.VarChar(255)
+  password_hash      String
+  theme              String            @default("dark") @db.VarChar(50)
+  custom_bg_url      String?           @db.VarChar(2048)
+  avatar_url         String?           @db.VarChar(2048)
+  bio                String            @default("") @db.VarChar(500)
+  profile_visibility ProfileVisibility @default(PUBLIC)
+  color_theme        String            @default("indigo") @db.VarChar(32)
+  default_layout     ViewLayout        @default(GRID)
+  created_at         DateTime          @default(now())
+  updated_at         DateTime          @updatedAt
 
   folders                Folder[]
   reviews                Review[]

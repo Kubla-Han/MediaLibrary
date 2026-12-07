@@ -1,15 +1,79 @@
 import type { Request, Response } from "express";
-import { getAuthenticatedUser } from "../middlewares/auth.middleware";
+import {
+  FriendshipStatus,
+  ProfileVisibility,
+} from "../generated/prisma/client";
+import {
+  getAuthenticatedUser,
+  getOptionalAuthenticatedUser,
+} from "../middlewares/auth.middleware";
 import { getValidated } from "../middlewares/validate";
 import { prisma } from "../prisma/client";
 import type {
+  UpdateSettingsBody,
   UpdateThemeBody,
   UserUsernameParam,
 } from "../schemas/user.schema";
 import { AppError } from "../utils/appError";
 
+const SAFE_ME_USER_SELECT = {
+  id: true,
+  username: true,
+  email: true,
+  theme: true,
+  custom_bg_url: true,
+  avatar_url: true,
+  bio: true,
+  profile_visibility: true,
+  color_theme: true,
+  default_layout: true,
+  created_at: true,
+  updated_at: true,
+} as const;
+
+async function assertCanViewProfile(
+  targetUserId: string,
+  visibility: ProfileVisibility,
+  viewerId?: string,
+): Promise<void> {
+  if (viewerId === targetUserId) return;
+
+  if (visibility === ProfileVisibility.PRIVATE) {
+    throw new AppError(403, "This profile is private.", "PROFILE_PRIVATE");
+  }
+
+  if (visibility === ProfileVisibility.FRIENDS_ONLY) {
+    if (!viewerId) {
+      throw new AppError(
+        403,
+        "This profile is visible to friends only.",
+        "PROFILE_FRIENDS_ONLY",
+      );
+    }
+
+    const acceptedFriendship = await prisma.friendship.findFirst({
+      where: {
+        status: FriendshipStatus.ACCEPTED,
+        OR: [
+          { requester_id: targetUserId, addressee_id: viewerId },
+          { requester_id: viewerId, addressee_id: targetUserId },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (!acceptedFriendship) {
+      throw new AppError(
+        403,
+        "This profile is visible to friends only.",
+        "PROFILE_FRIENDS_ONLY",
+      );
+    }
+  }
+}
+
 /**
- * Handles GET /api/users/me, returning the authenticated user's profile and theme preferences.
+ * Handles GET /api/users/me, returning the authenticated user's profile and preferences.
  * Never exposes password_hash.
  */
 export async function getMyProfileHandler(
@@ -20,15 +84,7 @@ export async function getMyProfileHandler(
 
   const user = await prisma.user.findUnique({
     where: { id: currentUser.id },
-    select: {
-      id: true,
-      username: true,
-      email: true,
-      theme: true,
-      custom_bg_url: true,
-      created_at: true,
-      updated_at: true,
-    },
+    select: SAFE_ME_USER_SELECT,
   });
 
   if (!user) {
@@ -56,22 +112,49 @@ export async function updateMyThemeHandler(
         ? { custom_bg_url: body.custom_bg_url }
         : {}),
     },
-    select: {
-      id: true,
-      username: true,
-      email: true,
-      theme: true,
-      custom_bg_url: true,
-      created_at: true,
-      updated_at: true,
-    },
+    select: SAFE_ME_USER_SELECT,
   });
 
   res.status(200).json({ data: updatedUser });
 }
 
 /**
- * Handles GET /api/users/:username, returning public profile details and review stats.
+ * Handles PUT /api/users/me/settings, updating profile, appearance, layout, and privacy preferences.
+ */
+export async function updateMySettingsHandler(
+  _req: Request,
+  res: Response,
+): Promise<void> {
+  const currentUser = getAuthenticatedUser(res);
+  const { body } = getValidated<UpdateSettingsBody>(res);
+
+  const updatedUser = await prisma.user.update({
+    where: { id: currentUser.id },
+    data: {
+      ...(body.theme !== undefined ? { theme: body.theme } : {}),
+      ...(body.custom_bg_url !== undefined
+        ? { custom_bg_url: body.custom_bg_url }
+        : {}),
+      ...(body.avatar_url !== undefined ? { avatar_url: body.avatar_url } : {}),
+      ...(body.bio !== undefined ? { bio: body.bio } : {}),
+      ...(body.profile_visibility !== undefined
+        ? { profile_visibility: body.profile_visibility }
+        : {}),
+      ...(body.color_theme !== undefined
+        ? { color_theme: body.color_theme }
+        : {}),
+      ...(body.default_layout !== undefined
+        ? { default_layout: body.default_layout }
+        : {}),
+    },
+    select: SAFE_ME_USER_SELECT,
+  });
+
+  res.status(200).json({ data: updatedUser });
+}
+
+/**
+ * Handles GET /api/users/:username, enforcing privacy visibility and returning public details + stats.
  * Never exposes email or password_hash.
  */
 export async function getUserProfileHandler(
@@ -79,12 +162,16 @@ export async function getUserProfileHandler(
   res: Response,
 ): Promise<void> {
   const { params } = getValidated<unknown, unknown, UserUsernameParam>(res);
+  const viewer = getOptionalAuthenticatedUser(res);
 
   const user = await prisma.user.findUnique({
     where: { username: params.username },
     select: {
       id: true,
       username: true,
+      avatar_url: true,
+      bio: true,
+      profile_visibility: true,
       created_at: true,
     },
   });
@@ -92,6 +179,8 @@ export async function getUserProfileHandler(
   if (!user) {
     throw new AppError(404, "User not found.", "USER_NOT_FOUND");
   }
+
+  await assertCanViewProfile(user.id, user.profile_visibility, viewer?.id);
 
   const reviewAggregation = await prisma.review.aggregate({
     where: { user_id: user.id },
@@ -107,6 +196,9 @@ export async function getUserProfileHandler(
     data: {
       id: user.id,
       username: user.username,
+      avatar_url: user.avatar_url,
+      bio: user.bio,
+      profile_visibility: user.profile_visibility,
       created_at: user.created_at,
       stats: {
         total_reviews: reviewAggregation._count.id,

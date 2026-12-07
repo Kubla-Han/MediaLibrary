@@ -1,5 +1,7 @@
 import { Router } from "express";
 import {
+  uploadAvatarHandler,
+  uploadAvatarMiddleware,
   uploadBackgroundHandler,
   uploadBackgroundMiddleware,
 } from "../controllers/upload.controller";
@@ -12,4 +14,11 @@ uploadRouter.post(
   requireAuth,
   uploadBackgroundMiddleware,
   uploadBackgroundHandler,
+);
+
+uploadRouter.post(
+  "/avatar",
+  requireAuth,
+  uploadAvatarMiddleware,
+  uploadAvatarHandler,
 );

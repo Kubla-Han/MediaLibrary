@@ -36,6 +36,7 @@ import {
   updateTierListTitleBodySchema,
 } from "../schemas/tierlist.schema";
 import {
+  updateSettingsBodySchema,
   updateThemeBodySchema,
   userUsernameParamSchema,
 } from "../schemas/user.schema";
@@ -951,5 +952,67 @@ describe("Social Activity Feed enum & route guards", () => {
       { authorization: "Bearer invalid-token" },
     );
     assert.equal(invalidTokenFeed.statusCode, 401);
+  });
+});
+
+describe("Extended user settings, avatar upload & privacy route guards", () => {
+  it("validates updateSettingsBodySchema fields", () => {
+    const valid = updateSettingsBodySchema.parse({
+      avatar_url: "/uploads/avatars/avatar-1.png",
+      bio: "  Avid sci-fi reader and RPG fan.  ",
+      profile_visibility: "FRIENDS_ONLY",
+      color_theme: "emerald",
+      default_layout: "LIST",
+      theme: "light",
+    });
+
+    assert.equal(valid.bio, "Avid sci-fi reader and RPG fan.");
+    assert.equal(valid.profile_visibility, "FRIENDS_ONLY");
+    assert.equal(valid.color_theme, "emerald");
+    assert.equal(valid.default_layout, "LIST");
+
+    assert.equal(
+      updateSettingsBodySchema.safeParse({ bio: "a".repeat(501) }).success,
+      false,
+    );
+    assert.equal(
+      updateSettingsBodySchema.safeParse({ color_theme: "purple" }).success,
+      false,
+    );
+    assert.equal(
+      updateSettingsBodySchema.safeParse({ avatar_url: "ftp://bad/a.png" })
+        .success,
+      false,
+    );
+  });
+
+  it("enforces requireAuth on /api/users/me/settings and /api/upload/avatar and optionalAuth on /api/users/:username", async () => {
+    process.env["DATABASE_URL"] ??=
+      "postgresql://postgres:postgres@localhost:5432/digital_bookshelf?schema=public";
+    process.env["JWT_SECRET"] = "test-jwt-secret";
+    const { createApp } = await import("../app");
+    const fullApp = createApp();
+
+    const unauthSettings = await dispatchRequest(
+      fullApp,
+      "PUT",
+      "/api/users/me/settings",
+    );
+    assert.equal(unauthSettings.statusCode, 401);
+
+    const unauthAvatar = await dispatchRequest(
+      fullApp,
+      "POST",
+      "/api/upload/avatar",
+    );
+    assert.equal(unauthAvatar.statusCode, 401);
+
+    const badProfileToken = await dispatchRequest(
+      fullApp,
+      "GET",
+      "/api/users/alice",
+      { authorization: "Bearer bad-token" },
+    );
+    assert.equal(badProfileToken.statusCode, 401);
   });
 });

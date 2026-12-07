@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import {
   ActivityActionType,
   FriendshipStatus,
+  ProfileVisibility,
 } from "../generated/prisma/client";
 import { getAuthenticatedUser } from "../middlewares/auth.middleware";
 import { prisma } from "../prisma/client";
@@ -32,17 +33,24 @@ export async function getFeedHandler(
     },
     select: {
       requester_id: true,
-      addressee_id: true,
+      requester: {
+        select: { id: true, profile_visibility: true },
+      },
+      addressee: {
+        select: { id: true, profile_visibility: true },
+      },
     },
   });
 
   const visibleUserIds = new Set<string>([currentUser.id]);
   for (const friendship of friendships) {
-    visibleUserIds.add(
+    const friend =
       friendship.requester_id === currentUser.id
-        ? friendship.addressee_id
-        : friendship.requester_id,
-    );
+        ? friendship.addressee
+        : friendship.requester;
+    if (friend.profile_visibility !== ProfileVisibility.PRIVATE) {
+      visibleUserIds.add(friend.id);
+    }
   }
 
   const activities = await prisma.activity.findMany({
@@ -53,7 +61,7 @@ export async function getFeedHandler(
     take: FEED_LIMIT,
     include: {
       user: {
-        select: { id: true, username: true },
+        select: { id: true, username: true, avatar_url: true },
       },
       item: {
         select: {
