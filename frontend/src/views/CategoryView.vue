@@ -6,6 +6,7 @@ import CreateItemModal from "../components/CreateItemModal.vue";
 import { useAuthStore } from "../stores/authStore";
 import { useFolderStore } from "../stores/folderStore";
 import { useItemStore } from "../stores/itemStore";
+import type { ViewLayout } from "../types/auth";
 
 const props = defineProps<{
   slug: string;
@@ -18,6 +19,16 @@ const folderStore = useFolderStore();
 const itemStore = useItemStore();
 
 const showCreateModal = ref(false);
+const viewLayout = ref<ViewLayout>(authStore.user?.default_layout ?? "GRID");
+
+watch(
+  () => authStore.user?.default_layout,
+  (nextLayout) => {
+    if (nextLayout) {
+      viewLayout.value = nextLayout;
+    }
+  },
+);
 
 const currentFolder = computed(() => folderStore.findFolderBySlug(props.slug));
 
@@ -214,6 +225,39 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
               Delete Folder
             </button>
           </template>
+          <div
+            class="inline-flex rounded-xl border border-slate-700 bg-slate-900 p-0.5"
+            role="group"
+            aria-label="Folder view layout"
+          >
+            <button
+              type="button"
+              :aria-pressed="viewLayout === 'GRID'"
+              class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition"
+              :class="
+                viewLayout === 'GRID'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              "
+              @click="viewLayout = 'GRID'"
+            >
+              Grid
+            </button>
+            <button
+              type="button"
+              :aria-pressed="viewLayout === 'LIST'"
+              class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition"
+              :class="
+                viewLayout === 'LIST'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              "
+              @click="viewLayout = 'LIST'"
+            >
+              List
+            </button>
+          </div>
+
           <button
             type="button"
             class="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-500"
@@ -269,7 +313,7 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
       </div>
 
       <div
-        v-else
+        v-else-if="viewLayout === 'GRID'"
         class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
       >
         <ContentCard
@@ -278,6 +322,58 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
           :item="item"
         />
       </div>
+
+      <ul v-else class="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
+        <li
+          v-for="item in itemStore.items"
+          :key="item.id"
+        >
+          <RouterLink
+            :to="{ name: 'item-detail', params: { id: item.id } }"
+            class="flex items-center gap-4 px-4 py-3 transition hover:bg-slate-800/60"
+          >
+            <div class="h-16 w-11 shrink-0 overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
+              <img
+                v-if="item.cover_image_url"
+                :src="item.cover_image_url"
+                :alt="item.title"
+                loading="lazy"
+                class="h-full w-full object-cover"
+              />
+              <div
+                v-else
+                class="flex h-full w-full items-center justify-center text-[10px] font-medium text-slate-500"
+              >
+                N/A
+              </div>
+            </div>
+
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="truncate text-sm font-semibold text-white">
+                  {{ item.title }}
+                </h2>
+                <span
+                  v-if="item.release_date"
+                  class="text-xs text-slate-400"
+                >
+                  ({{ new Date(item.release_date).getUTCFullYear() }})
+                </span>
+              </div>
+              <p
+                v-if="item.description"
+                class="line-clamp-1 text-xs text-slate-400"
+              >
+                {{ item.description }}
+              </p>
+            </div>
+
+            <span class="shrink-0 text-xs font-medium text-indigo-300">
+              View &rarr;
+            </span>
+          </RouterLink>
+        </li>
+      </ul>
 
       <nav
         v-if="itemStore.meta && itemStore.meta.totalPages > 1"

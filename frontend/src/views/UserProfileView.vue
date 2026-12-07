@@ -18,8 +18,22 @@ const friendStore = useFriendStore();
 const profile = ref<UserProfile | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
+const isPrivacyLocked = ref(false);
+const avatarFailed = ref(false);
 const actionError = ref<string | null>(null);
 const requestOverrideStatus = ref<"pending" | "accepted" | null>(null);
+
+const resolvedAvatarUrl = computed(() => {
+  const raw = profile.value?.avatar_url;
+  if (!raw) return null;
+  if (raw.startsWith("http://") || raw.startsWith("https://")) {
+    return raw;
+  }
+  const baseUrl = (
+    apiClient.defaults.baseURL ?? "http://localhost:3000"
+  ).replace(/\/+$/, "");
+  return `${baseUrl}${raw.startsWith("/") ? "" : "/"}${raw}`;
+});
 
 const isOwnProfile = computed(
   () =>
@@ -64,6 +78,8 @@ const isRequestPending = computed(
 async function fetchProfile(username: string): Promise<void> {
   loading.value = true;
   error.value = null;
+  isPrivacyLocked.value = false;
+  avatarFailed.value = false;
   actionError.value = null;
   requestOverrideStatus.value = null;
 
@@ -82,6 +98,9 @@ async function fetchProfile(username: string): Promise<void> {
   } catch (err) {
     profile.value = null;
     if (axios.isAxiosError(err)) {
+      if (err.response?.status === 403) {
+        isPrivacyLocked.value = true;
+      }
       const apiMsg = (
         err.response?.data as { error?: { message?: string } } | undefined
       )?.error?.message;
@@ -176,6 +195,36 @@ watch(
       </div>
     </div>
 
+    <!-- Privacy Lockout State (403) -->
+    <div
+      v-else-if="isPrivacyLocked"
+      class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 px-6 py-14 text-center"
+      role="status"
+    >
+      <div
+        class="flex h-12 w-12 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-slate-300"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="h-6 w-6"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+          />
+        </svg>
+      </div>
+      <h1 class="text-lg font-bold text-white">This profile is private</h1>
+      <p class="max-w-md text-sm text-slate-400">
+        {{ error }}
+      </p>
+    </div>
+
     <!-- Error State -->
     <div
       v-else-if="error"
@@ -202,13 +251,20 @@ watch(
       <header
         class="flex flex-col justify-between gap-6 rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/40 p-6 sm:flex-row sm:items-center sm:p-8"
       >
-        <div class="flex items-center gap-4">
+        <div class="flex items-start gap-4">
           <div
-            class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-indigo-600/20 text-2xl font-bold uppercase text-indigo-300 ring-1 ring-indigo-500/40"
+            class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-indigo-600/20 text-2xl font-bold uppercase text-indigo-300 ring-1 ring-indigo-500/40"
           >
-            {{ profile.username.slice(0, 1) }}
+            <img
+              v-if="resolvedAvatarUrl && !avatarFailed"
+              :src="resolvedAvatarUrl"
+              :alt="profile.username"
+              class="h-full w-full object-cover"
+              @error="avatarFailed = true"
+            />
+            <span v-else>{{ profile.username.slice(0, 1) }}</span>
           </div>
-          <div class="space-y-1">
+          <div class="space-y-1.5">
             <div class="flex flex-wrap items-center gap-2.5">
               <h1 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">
                 {{ profile.username }}
@@ -219,9 +275,27 @@ watch(
               >
                 You
               </span>
+              <span
+                v-if="isOwnProfile"
+                class="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 text-[11px] font-medium text-slate-300"
+              >
+                {{
+                  profile.profile_visibility === "PUBLIC"
+                    ? "Public"
+                    : profile.profile_visibility === "FRIENDS_ONLY"
+                      ? "Friends Only"
+                      : "Private"
+                }}
+              </span>
             </div>
             <p class="text-sm text-slate-400">
               Joined {{ formattedJoinDate }}
+            </p>
+            <p
+              v-if="profile.bio"
+              class="max-w-xl whitespace-pre-line pt-1 text-sm leading-relaxed text-slate-300"
+            >
+              {{ profile.bio }}
             </p>
           </div>
         </div>
