@@ -4,6 +4,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { apiClient } from "../api/client";
 import { useAuthStore } from "../stores/authStore";
 import type {
+  BgTheme,
   ColorTheme,
   ProfileVisibility,
   ViewLayout,
@@ -25,6 +26,46 @@ const COLOR_ACCENT_OPTIONS: ReadonlyArray<ColorAccentOption> = [
   { value: "emerald", label: "Emerald", swatchHex: "#059669" },
   { value: "amber", label: "Amber", swatchHex: "#d97706" },
   { value: "rose", label: "Rose", swatchHex: "#e11d48" },
+];
+
+interface BgThemeOption {
+  value: BgTheme;
+  label: string;
+  darkSwatchHex: string;
+  lightSwatchHex: string;
+}
+
+const BG_THEME_OPTIONS: ReadonlyArray<BgThemeOption> = [
+  {
+    value: "slate",
+    label: "Slate",
+    darkSwatchHex: "#0f172a",
+    lightSwatchHex: "#e2e8f0",
+  },
+  {
+    value: "mocha",
+    label: "Mocha",
+    darkSwatchHex: "#261f1b",
+    lightSwatchHex: "#e8ddd2",
+  },
+  {
+    value: "sage",
+    label: "Sage",
+    darkSwatchHex: "#1b241e",
+    lightSwatchHex: "#dce5d7",
+  },
+  {
+    value: "lavender",
+    label: "Lavender",
+    darkSwatchHex: "#221e2e",
+    lightSwatchHex: "#e3ddf0",
+  },
+  {
+    value: "dusty-blue",
+    label: "Dusty Blue",
+    darkSwatchHex: "#1b2430",
+    lightSwatchHex: "#d7e2ed",
+  },
 ];
 
 const VISIBILITY_OPTIONS: ReadonlyArray<{
@@ -65,6 +106,9 @@ const selectedTheme = computed(() =>
 );
 const selectedColorTheme = computed<ColorTheme>(
   () => (authStore.user?.color_theme as ColorTheme | undefined) ?? "indigo",
+);
+const selectedBgTheme = computed<BgTheme>(
+  () => (authStore.user?.bg_theme as BgTheme | undefined) ?? "slate",
 );
 const selectedLayout = computed<ViewLayout>(
   () => authStore.user?.default_layout ?? "GRID",
@@ -207,6 +251,16 @@ async function handleSelectColorTheme(accent: ColorTheme): Promise<void> {
   }
 }
 
+async function handleSelectBgTheme(bgTheme: BgTheme): Promise<void> {
+  clearAlerts();
+  const ok = await authStore.updateSettings({ bg_theme: bgTheme });
+  if (ok) {
+    const label =
+      BG_THEME_OPTIONS.find((opt) => opt.value === bgTheme)?.label ?? bgTheme;
+    statusMessage.value = `Background tint updated to ${label}.`;
+  }
+}
+
 async function handleSelectLayout(layout: ViewLayout): Promise<void> {
   clearAlerts();
   const ok = await authStore.updateSettings({ default_layout: layout });
@@ -314,7 +368,7 @@ async function handleRemoveBackground(): Promise<void> {
 
     <!-- 1. Profile Section -->
     <section
-      class="space-y-6 rounded-2xl border border-slate-800 bg-slate-900/80 p-6"
+      class="space-y-6 rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-6"
       aria-labelledby="settings-profile-heading"
     >
       <div>
@@ -400,7 +454,7 @@ async function handleRemoveBackground(): Promise<void> {
           rows="3"
           :maxlength="MAX_BIO_LENGTH"
           placeholder="Tell other collectors about your favorite genres, books, films, or games..."
-          class="w-full resize-y rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          class="w-full resize-y rounded-xl border border-[var(--border-subtle)] bg-[var(--app-bg)] px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
         />
 
         <div class="flex justify-end">
@@ -417,7 +471,7 @@ async function handleRemoveBackground(): Promise<void> {
 
     <!-- 2. Appearance Section -->
     <section
-      class="space-y-6 rounded-2xl border border-slate-800 bg-slate-900/80 p-6"
+      class="space-y-6 rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-6"
       aria-labelledby="settings-appearance-heading"
     >
       <div>
@@ -504,7 +558,7 @@ async function handleRemoveBackground(): Promise<void> {
             :class="
               selectedColorTheme === accent.value
                 ? 'border-indigo-500 bg-indigo-500/15 text-white ring-1 ring-indigo-500/40'
-                : 'border-slate-700 bg-slate-950/60 text-slate-300 hover:border-slate-500'
+                : 'border-[var(--border-subtle)] bg-[var(--app-bg)] text-slate-300 hover:border-slate-500'
             "
             @click="handleSelectColorTheme(accent.value)"
           >
@@ -513,6 +567,43 @@ async function handleRemoveBackground(): Promise<void> {
               :style="{ backgroundColor: accent.swatchHex }"
             />
             <span>{{ accent.label }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Background Tint Picker -->
+      <div class="space-y-2.5">
+        <div>
+          <p class="text-sm font-medium text-slate-200">Background Tint</p>
+          <p class="text-xs text-slate-400">
+            Subtle, low-saturation canvas and card tones for both Dark and Light mode.
+          </p>
+        </div>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <button
+            v-for="bgOpt in BG_THEME_OPTIONS"
+            :key="bgOpt.value"
+            type="button"
+            :disabled="authStore.loading"
+            :aria-pressed="selectedBgTheme === bgOpt.value"
+            class="flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition sm:text-sm"
+            :class="
+              selectedBgTheme === bgOpt.value
+                ? 'border-indigo-500 bg-indigo-500/15 text-white ring-1 ring-indigo-500/40'
+                : 'border-[var(--border-subtle)] bg-[var(--app-bg)] text-slate-300 hover:border-slate-500'
+            "
+            @click="handleSelectBgTheme(bgOpt.value)"
+          >
+            <span
+              class="h-4 w-4 shrink-0 rounded-full border border-white/20"
+              :style="{
+                backgroundColor:
+                  selectedTheme === 'light'
+                    ? bgOpt.lightSwatchHex
+                    : bgOpt.darkSwatchHex,
+              }"
+            />
+            <span class="truncate">{{ bgOpt.label }}</span>
           </button>
         </div>
       </div>
@@ -579,7 +670,7 @@ async function handleRemoveBackground(): Promise<void> {
 
     <!-- 3. Preferences Section -->
     <section
-      class="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-6"
+      class="space-y-4 rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-6"
       aria-labelledby="settings-preferences-heading"
     >
       <div>
@@ -637,7 +728,7 @@ async function handleRemoveBackground(): Promise<void> {
 
     <!-- 4. Privacy Section -->
     <section
-      class="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-6"
+      class="space-y-4 rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-6"
       aria-labelledby="settings-privacy-heading"
     >
       <div>
@@ -663,7 +754,7 @@ async function handleRemoveBackground(): Promise<void> {
           id="settings-visibility"
           v-model="visibilityDraft"
           :disabled="authStore.loading"
-          class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          class="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--app-bg)] px-3.5 py-2.5 text-sm text-slate-100 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
           @change="handleVisibilityChange"
         >
           <option

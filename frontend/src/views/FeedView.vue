@@ -94,7 +94,7 @@ onMounted(() => {
 <template>
   <section class="mx-auto max-w-4xl space-y-6">
     <header
-      class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5"
+      class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-color)] pb-5"
     >
       <div class="space-y-1">
         <h1 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">
@@ -108,7 +108,7 @@ onMounted(() => {
       <button
         type="button"
         :disabled="feedStore.loading"
-        class="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-indigo-500/60 hover:bg-slate-800 disabled:opacity-50"
+        class="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--panel-bg)] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-indigo-500/60 hover:bg-slate-800 disabled:opacity-50"
         @click="feedStore.fetchFeed()"
       >
         <span
@@ -161,7 +161,7 @@ onMounted(() => {
     <!-- Empty State -->
     <div
       v-else-if="feedStore.activities.length === 0"
-      class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 px-6 py-16 text-center"
+      class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--panel-soft-bg)] px-6 py-16 text-center"
     >
       <h2 class="text-base font-semibold text-white">No activity yet</h2>
       <p class="mt-1.5 max-w-md text-sm text-slate-400">
@@ -245,7 +245,7 @@ onMounted(() => {
 
         <!-- Activity Card -->
         <article
-          class="flex flex-1 flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 transition hover:border-slate-700 sm:flex-row sm:items-center sm:justify-between"
+          class="flex flex-1 flex-col gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-4 transition hover:border-slate-700 sm:flex-row sm:items-center sm:justify-between"
         >
           <div class="min-w-0 flex-1 space-y-2">
             <div class="flex flex-wrap items-center gap-2 text-xs">
