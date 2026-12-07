@@ -3,6 +3,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { UPLOADS_ROOT_DIR } from "./controllers/upload.controller";
 import { errorMiddleware } from "./middlewares/error.middleware";
 import { authRouter } from "./routes/auth.routes";
+import { feedRouter } from "./routes/feed.routes";
 import { folderRouter } from "./routes/folder.routes";
 import { friendRouter } from "./routes/friend.routes";
 import { healthRouter } from "./routes/health.routes";
@@ -24,6 +25,7 @@ export function createApp(): express.Express {
 
   app.use("/health", healthRouter);
   app.use("/api/auth", authRouter);
+  app.use("/api/feed", feedRouter);
   app.use("/api/folders", folderRouter);
   app.use("/api/items", itemRouter);
   app.use("/api/items", statusRouter);

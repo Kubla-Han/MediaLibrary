@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { ActivityActionType } from "../generated/prisma/client";
 import { getAuthenticatedUser } from "../middlewares/auth.middleware";
 import { getValidated } from "../middlewares/validate";
 import { prisma } from "../prisma/client";
@@ -47,6 +48,14 @@ export async function upsertItemStatusHandler(
     },
     update: {
       status: body.status,
+    },
+  });
+
+  await prisma.activity.create({
+    data: {
+      user_id: currentUser.id,
+      action_type: ActivityActionType.CHANGED_STATUS,
+      item_id: params.id,
     },
   });
 

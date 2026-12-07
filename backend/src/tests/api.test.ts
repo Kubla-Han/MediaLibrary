@@ -4,7 +4,7 @@ import { Socket } from "node:net";
 import { describe, it } from "node:test";
 import express from "express";
 import multer from "multer";
-import { Prisma } from "../generated/prisma/client";
+import { ActivityActionType, Prisma } from "../generated/prisma/client";
 import { requireAuth } from "../middlewares/auth.middleware";
 import { errorMiddleware } from "../middlewares/error.middleware";
 import { validate } from "../middlewares/validate";
@@ -922,5 +922,34 @@ describe("ItemStatus schema and route guards", () => {
       { authorization: "Bearer bad-token" },
     );
     assert.equal(malformedGetAuth.statusCode, 401);
+  });
+});
+
+describe("Social Activity Feed enum & route guards", () => {
+  it("exposes ActivityActionType enum values", () => {
+    assert.deepEqual(Object.values(ActivityActionType), [
+      "REVIEWED_ITEM",
+      "CHANGED_STATUS",
+      "CREATED_TIERLIST",
+    ]);
+  });
+
+  it("enforces requireAuth on GET /api/feed", async () => {
+    process.env["DATABASE_URL"] ??=
+      "postgresql://postgres:postgres@localhost:5432/digital_bookshelf?schema=public";
+    process.env["JWT_SECRET"] = "test-jwt-secret";
+    const { createApp } = await import("../app");
+    const fullApp = createApp();
+
+    const unauthFeed = await dispatchRequest(fullApp, "GET", "/api/feed");
+    assert.equal(unauthFeed.statusCode, 401);
+
+    const invalidTokenFeed = await dispatchRequest(
+      fullApp,
+      "GET",
+      "/api/feed",
+      { authorization: "Bearer invalid-token" },
+    );
+    assert.equal(invalidTokenFeed.statusCode, 401);
   });
 });

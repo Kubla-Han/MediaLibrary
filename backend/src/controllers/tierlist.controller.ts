@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { ActivityActionType } from "../generated/prisma/client";
 import { getAuthenticatedUser } from "../middlewares/auth.middleware";
 import { getValidated } from "../middlewares/validate";
 import { prisma } from "../prisma/client";
@@ -71,6 +72,14 @@ export async function createTierListHandler(
       _count: {
         select: { entries: true },
       },
+    },
+  });
+
+  await prisma.activity.create({
+    data: {
+      user_id: currentUser.id,
+      action_type: ActivityActionType.CREATED_TIERLIST,
+      tier_list_id: tierList.id,
     },
   });
 
