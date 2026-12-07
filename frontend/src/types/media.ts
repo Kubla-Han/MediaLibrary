@@ -33,6 +33,7 @@ export interface MediaItem {
   updated_at: string;
   average_rating?: number | null;
   review_count?: number;
+  user_status?: ItemStatusRecord | null;
 }
 
 export type TrackingStatusValue =

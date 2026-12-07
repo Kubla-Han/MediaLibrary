@@ -11,6 +11,37 @@ import { useFolderStore } from "../stores/folderStore";
 import { useItemStore } from "../stores/itemStore";
 import { useToastStore } from "../stores/toastStore";
 import type { ViewLayout } from "../types/auth";
+import type { MediaItem, TrackingStatusValue } from "../types/media";
+
+type FolderSortOption =
+  | "CREATED_DESC"
+  | "CREATED_ASC"
+  | "TITLE_ASC"
+  | "TITLE_DESC"
+  | "RELEASE_DESC"
+  | "RELEASE_ASC";
+
+type StatusFilterOption = "ALL" | TrackingStatusValue;
+
+const SORT_OPTIONS: ReadonlyArray<{ value: FolderSortOption; label: string }> = [
+  { value: "CREATED_DESC", label: "Date Added (Newest)" },
+  { value: "CREATED_ASC", label: "Date Added (Oldest)" },
+  { value: "TITLE_ASC", label: "Title (A-Z)" },
+  { value: "TITLE_DESC", label: "Title (Z-A)" },
+  { value: "RELEASE_DESC", label: "Release Date (Newest)" },
+  { value: "RELEASE_ASC", label: "Release Date (Oldest)" },
+];
+
+const STATUS_FILTER_OPTIONS: ReadonlyArray<{
+  value: StatusFilterOption;
+  label: string;
+}> = [
+  { value: "ALL", label: "All Statuses" },
+  { value: "PLAN_TO_WATCH", label: "Plan to Watch" },
+  { value: "IN_PROGRESS", label: "In Progress" },
+  { value: "COMPLETED", label: "Completed" },
+  { value: "DROPPED", label: "Dropped" },
+];
 
 const props = defineProps<{
   slug: string;
@@ -28,6 +59,8 @@ const showRenameModal = ref(false);
 const showDeleteModal = ref(false);
 const loadedThumbIds = ref<Set<string>>(new Set());
 const viewLayout = ref<ViewLayout>(authStore.user?.default_layout ?? "GRID");
+const sortBy = ref<FolderSortOption>("CREATED_DESC");
+const statusFilter = ref<StatusFilterOption>("ALL");
 
 watch(
   () => authStore.user?.default_layout,
@@ -55,13 +88,62 @@ const searchQuery = computed(() => {
   return trimmed.length > 0 ? trimmed : undefined;
 });
 
+function parseTimestamp(raw?: string | null): number | null {
+  if (!raw) return null;
+  const ms = Date.parse(raw);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+const displayedItems = computed<MediaItem[]>(() => {
+  const filtered =
+    statusFilter.value === "ALL"
+      ? itemStore.items
+      : itemStore.items.filter(
+          (item) => item.user_status?.status === statusFilter.value,
+        );
+
+  return [...filtered].sort((a, b) => {
+    switch (sortBy.value) {
+      case "TITLE_ASC":
+        return a.title.localeCompare(b.title);
+      case "TITLE_DESC":
+        return b.title.localeCompare(a.title);
+      case "CREATED_ASC":
+        return Date.parse(a.created_at) - Date.parse(b.created_at);
+      case "CREATED_DESC":
+        return Date.parse(b.created_at) - Date.parse(a.created_at);
+      case "RELEASE_DESC": {
+        const aTime = parseTimestamp(a.release_date);
+        const bTime = parseTimestamp(b.release_date);
+        if (aTime === null && bTime === null) return 0;
+        if (aTime === null) return 1;
+        if (bTime === null) return -1;
+        return bTime - aTime;
+      }
+      case "RELEASE_ASC": {
+        const aTime = parseTimestamp(a.release_date);
+        const bTime = parseTimestamp(b.release_date);
+        if (aTime === null && bTime === null) return 0;
+        if (aTime === null) return 1;
+        if (bTime === null) return -1;
+        return aTime - bTime;
+      }
+    }
+  });
+});
+
+function resetControls(): void {
+  sortBy.value = "CREATED_DESC";
+  statusFilter.value = "ALL";
+}
+
 async function loadFolderItems(page = 1): Promise<void> {
   if (!currentFolder.value) return;
   await itemStore.fetchItems({
     folder_id: currentFolder.value.id,
     search: searchQuery.value,
     page,
-    limit: 12,
+    limit: 50,
   });
 }
 
@@ -141,7 +223,10 @@ onMounted(async () => {
   }
 });
 
-watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
+watch([() => currentFolder.value?.id, searchQuery], ([folderId], [prevFolderId]) => {
+  if (folderId !== prevFolderId) {
+    statusFilter.value = "ALL";
+  }
   if (folderId) {
     void loadFolderItems(1);
   }
@@ -299,6 +384,72 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
         </div>
       </header>
 
+      <!-- Client-Side Sort & Status Filter Bar -->
+      <div
+        v-if="!itemStore.loading && itemStore.items.length > 0"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] px-4 py-3"
+      >
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2">
+            <label
+              for="folder-sort-select"
+              class="text-xs font-semibold uppercase tracking-wider text-slate-400"
+            >
+              Sort
+            </label>
+            <select
+              id="folder-sort-select"
+              v-model="sortBy"
+              class="rounded-xl border border-[var(--border-subtle)] bg-[var(--app-bg)] px-3 py-1.5 text-xs font-medium text-slate-200 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            >
+              <option
+                v-for="opt in SORT_OPTIONS"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label
+              for="folder-status-filter"
+              class="text-xs font-semibold uppercase tracking-wider text-slate-400"
+            >
+              Status
+            </label>
+            <select
+              id="folder-status-filter"
+              v-model="statusFilter"
+              class="rounded-xl border border-[var(--border-subtle)] bg-[var(--app-bg)] px-3 py-1.5 text-xs font-medium text-slate-200 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            >
+              <option
+                v-for="opt in STATUS_FILTER_OPTIONS"
+                :key="opt.value"
+                :value="opt.value"
+              >
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 text-xs text-slate-400">
+          <span>
+            Showing {{ displayedItems.length }} of {{ itemStore.items.length }}
+          </span>
+          <button
+            v-if="statusFilter !== 'ALL' || sortBy !== 'CREATED_DESC'"
+            type="button"
+            class="font-medium text-indigo-300 transition hover:underline"
+            @click="resetControls"
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
       <div
         v-if="itemStore.loading"
         class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
@@ -355,11 +506,30 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
       </div>
 
       <div
+        v-else-if="displayedItems.length === 0"
+        class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--panel-soft-bg)] px-6 py-14 text-center"
+      >
+        <p class="text-sm font-semibold text-slate-200">
+          No items match the selected tracking status
+        </p>
+        <p class="mt-1 text-xs text-slate-400">
+          Try selecting another status filter or reset filters to view all items in {{ currentFolder.name }}.
+        </p>
+        <button
+          type="button"
+          class="mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500"
+          @click="resetControls"
+        >
+          Reset Filters
+        </button>
+      </div>
+
+      <div
         v-else-if="viewLayout === 'GRID'"
         class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
       >
         <ContentCard
-          v-for="item in itemStore.items"
+          v-for="item in displayedItems"
           :key="item.id"
           :item="item"
         />
@@ -367,7 +537,7 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
 
       <ul v-else class="divide-y divide-[var(--border-color)] overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)]">
         <li
-          v-for="item in itemStore.items"
+          v-for="item in displayedItems"
           :key="item.id"
         >
           <RouterLink
