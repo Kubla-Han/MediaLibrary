@@ -721,8 +721,10 @@ describe("External Metadata search schema, route guards & normalization", () => 
   });
 
   it("normalizes Google Books, TMDB, and RAWG payloads and handles missing keys", async () => {
-    const mockBookFetch: FetchLike = async () =>
-      new Response(
+    const requestedBookUrls: string[] = [];
+    const mockBookFetch: FetchLike = async (input) => {
+      requestedBookUrls.push(String(input));
+      return new Response(
         JSON.stringify({
           items: [
             {
@@ -740,9 +742,14 @@ describe("External Metadata search schema, route guards & normalization", () => 
         }),
         { status: 200, headers: { "content-type": "application/json" } },
       );
+    };
+
+    const prevGoogleBooks = process.env["GOOGLE_BOOKS_API_KEY"];
+    delete process.env["GOOGLE_BOOKS_API_KEY"];
 
     const bookResults = await searchMetadata("book", "Dune", mockBookFetch);
     assert.equal(bookResults.length, 1);
+    assert.equal(requestedBookUrls[0]?.includes("&key="), false);
     assert.deepEqual(bookResults[0], {
       external_id: "gb-1",
       title: "Dune",
@@ -750,6 +757,18 @@ describe("External Metadata search schema, route guards & normalization", () => 
       release_date: "1965-08-01",
       cover_image_url: "https://books.google.com/books/content?id=1",
     });
+
+    process.env["GOOGLE_BOOKS_API_KEY"] = "test-google-key";
+    await searchMetadata("book", "Dune", mockBookFetch);
+    assert.equal(
+      requestedBookUrls[1]?.includes("&key=test-google-key"),
+      true,
+    );
+    if (prevGoogleBooks === undefined) {
+      delete process.env["GOOGLE_BOOKS_API_KEY"];
+    } else {
+      process.env["GOOGLE_BOOKS_API_KEY"] = prevGoogleBooks;
+    }
 
     const prevTmdb = process.env["TMDB_API_KEY"];
     delete process.env["TMDB_API_KEY"];

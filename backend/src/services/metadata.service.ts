@@ -133,7 +133,9 @@ async function searchBooks(
   query: string,
   fetchFn: FetchLike,
 ): Promise<NormalizedMetadataItem[]> {
-  const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=12`;
+  const apiKey = process.env["GOOGLE_BOOKS_API_KEY"]?.trim();
+  const baseUrl = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=12`;
+  const url = apiKey ? `${baseUrl}&key=${encodeURIComponent(apiKey)}` : baseUrl;
   const payload = await fetchJson<GoogleBooksResponse>(
     url,
     "Google Books API",
