@@ -184,15 +184,38 @@ export async function getUserProfileHandler(
 
   await assertCanViewProfile(user.id, user.profile_visibility, viewer?.id);
 
-  const reviewAggregation = await prisma.review.aggregate({
-    where: { user_id: user.id },
-    _count: { id: true },
-    _avg: { rating: true },
-  });
+  const [reviewAggregation, statusGroups, ratingGroups] = await Promise.all([
+    prisma.review.aggregate({
+      where: { user_id: user.id },
+      _count: { id: true },
+      _avg: { rating: true },
+    }),
+    prisma.itemStatus.groupBy({
+      by: ["status"],
+      where: { user_id: user.id },
+      _count: { _all: true },
+    }),
+    prisma.review.groupBy({
+      by: ["rating"],
+      where: { user_id: user.id },
+      _count: { _all: true },
+      orderBy: { rating: "asc" },
+    }),
+  ]);
 
   const rawAvg = reviewAggregation._avg.rating;
   const averageRatingGiven =
     rawAvg !== null ? Math.round(rawAvg * 100) / 100 : null;
+
+  const statusDistribution = statusGroups.map((entry) => ({
+    status: entry.status,
+    count: entry._count._all,
+  }));
+
+  const ratingDistribution = ratingGroups.map((entry) => ({
+    rating: entry.rating,
+    count: entry._count._all,
+  }));
 
   res.status(200).json({
     data: {
@@ -205,6 +228,8 @@ export async function getUserProfileHandler(
       stats: {
         total_reviews: reviewAggregation._count.id,
         average_rating_given: averageRatingGiven,
+        status_distribution: statusDistribution,
+        rating_distribution: ratingDistribution,
       },
     },
   });

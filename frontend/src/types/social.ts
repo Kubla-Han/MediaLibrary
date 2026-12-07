@@ -1,8 +1,21 @@
 import type { ProfileVisibility } from "./auth";
+import type { TrackingStatusValue } from "./media";
+
+export interface StatusDistributionEntry {
+  status: TrackingStatusValue;
+  count: number;
+}
+
+export interface RatingDistributionEntry {
+  rating: number;
+  count: number;
+}
 
 export interface UserProfileStats {
   total_reviews: number;
   average_rating_given: number | null;
+  status_distribution: StatusDistributionEntry[];
+  rating_distribution: RatingDistributionEntry[];
 }
 
 export interface UserProfile {

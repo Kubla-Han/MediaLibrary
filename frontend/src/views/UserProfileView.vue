@@ -3,9 +3,48 @@ import axios from "axios";
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import { apiClient } from "../api/client";
+import DonutChart, {
+  type DonutChartSegment,
+} from "../components/DonutChart.vue";
 import { useAuthStore } from "../stores/authStore";
 import { useFriendStore } from "../stores/friendStore";
+import type { TrackingStatusValue } from "../types/media";
 import type { UserProfile } from "../types/social";
+
+const STATUS_CHART_META: Record<
+  TrackingStatusValue,
+  { label: string; colorClass: string }
+> = {
+  PLAN_TO_WATCH: {
+    label: "Plan to Watch/Play",
+    colorClass: "stroke-sky-400",
+  },
+  IN_PROGRESS: {
+    label: "In Progress",
+    colorClass: "stroke-amber-400",
+  },
+  COMPLETED: {
+    label: "Completed",
+    colorClass: "stroke-emerald-400",
+  },
+  DROPPED: {
+    label: "Dropped",
+    colorClass: "stroke-rose-400",
+  },
+};
+
+const RATING_STROKE_CLASSES: Record<number, string> = {
+  1: "stroke-rose-600",
+  2: "stroke-rose-500",
+  3: "stroke-rose-400",
+  4: "stroke-orange-400",
+  5: "stroke-amber-500",
+  6: "stroke-amber-400",
+  7: "stroke-yellow-400",
+  8: "stroke-emerald-400",
+  9: "stroke-teal-400",
+  10: "stroke-indigo-400",
+};
 
 const props = defineProps<{
   username: string;
@@ -56,6 +95,35 @@ const formattedAverageRating = computed(() => {
   const avg = profile.value?.stats.average_rating_given;
   if (avg === null || avg === undefined) return "N/A";
   return `${avg.toFixed(1)} / 10`;
+});
+
+const statusChartData = computed<DonutChartSegment[]>(() => {
+  const countsByStatus = new Map<TrackingStatusValue, number>();
+  for (const entry of profile.value?.stats.status_distribution ?? []) {
+    countsByStatus.set(entry.status, entry.count);
+  }
+
+  return (
+    ["COMPLETED", "IN_PROGRESS", "PLAN_TO_WATCH", "DROPPED"] as const
+  )
+    .map((status) => ({
+      label: STATUS_CHART_META[status].label,
+      value: countsByStatus.get(status) ?? 0,
+      colorClass: STATUS_CHART_META[status].colorClass,
+    }))
+    .filter((segment) => segment.value > 0);
+});
+
+const ratingChartData = computed<DonutChartSegment[]>(() => {
+  const distribution = profile.value?.stats.rating_distribution ?? [];
+  return [...distribution]
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.rating - a.rating)
+    .map((entry) => ({
+      label: `${entry.rating} / 10`,
+      value: entry.count,
+      colorClass: RATING_STROKE_CLASSES[entry.rating] ?? "stroke-indigo-400",
+    }));
 });
 
 const isAlreadyFriend = computed(() => {
@@ -380,7 +448,7 @@ watch(
           id="profile-stats-heading"
           class="text-sm font-semibold uppercase tracking-wider text-slate-400"
         >
-          Review Statistics
+          Statistics
         </h2>
 
         <div class="grid gap-4 sm:grid-cols-2">
@@ -405,6 +473,24 @@ watch(
               {{ formattedAverageRating }}
             </p>
           </div>
+        </div>
+
+        <div class="grid gap-6 md:grid-cols-2">
+          <DonutChart
+            title="Item Tracking Breakdown"
+            subtitle="Distribution across your watchlist and progress statuses"
+            total-label="Tracked"
+            empty-message="No tracked items yet."
+            :data="statusChartData"
+          />
+
+          <DonutChart
+            title="Rating Distribution"
+            subtitle="Breakdown of review scores given (1 to 10)"
+            total-label="Reviews"
+            empty-message="No reviews submitted yet."
+            :data="ratingChartData"
+          />
         </div>
       </section>
     </template>
