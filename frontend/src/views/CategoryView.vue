@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import ConfirmModal from "../components/ConfirmModal.vue";
 import ContentCard from "../components/ContentCard.vue";
 import CreateItemModal from "../components/CreateItemModal.vue";
+import PromptModal from "../components/PromptModal.vue";
+import SkeletonLoader from "../components/SkeletonLoader.vue";
 import { useAuthStore } from "../stores/authStore";
 import { useFolderStore } from "../stores/folderStore";
 import { useItemStore } from "../stores/itemStore";
+import { useToastStore } from "../stores/toastStore";
 import type { ViewLayout } from "../types/auth";
 
 const props = defineProps<{
@@ -17,8 +21,12 @@ const router = useRouter();
 const authStore = useAuthStore();
 const folderStore = useFolderStore();
 const itemStore = useItemStore();
+const toastStore = useToastStore();
 
 const showCreateModal = ref(false);
+const showRenameModal = ref(false);
+const showDeleteModal = ref(false);
+const loadedThumbIds = ref<Set<string>>(new Set());
 const viewLayout = ref<ViewLayout>(authStore.user?.default_layout ?? "GRID");
 
 watch(
@@ -68,45 +76,62 @@ async function handleItemCreated(): Promise<void> {
   await loadFolderItems(1);
 }
 
-async function handleEditFolder(): Promise<void> {
+function handleEditFolder(): void {
   if (!currentFolder.value || !isFolderOwner.value) return;
   folderStore.clearError();
+  showRenameModal.value = true;
+}
 
-  const input = window.prompt(
-    "Enter a new name for this folder:",
-    currentFolder.value.name,
-  );
-  if (input === null) return;
-
-  const trimmed = input.trim();
-  if (trimmed.length === 0 || trimmed === currentFolder.value.name) return;
+async function confirmRenameFolder(nextName: string): Promise<void> {
+  if (!currentFolder.value || !isFolderOwner.value) return;
+  if (nextName === currentFolder.value.name) {
+    showRenameModal.value = false;
+    return;
+  }
 
   const updated = await folderStore.updateFolder(
     currentFolder.value.id,
-    trimmed,
+    nextName,
   );
-  if (updated && updated.slug !== props.slug) {
-    await router.replace({
-      name: "category-items",
-      params: { slug: updated.slug },
-      query: route.query,
-    });
+  if (updated) {
+    showRenameModal.value = false;
+    toastStore.success(`Folder renamed to "${updated.name}".`);
+    if (updated.slug !== props.slug) {
+      await router.replace({
+        name: "category-items",
+        params: { slug: updated.slug },
+        query: route.query,
+      });
+    }
+  } else if (folderStore.error) {
+    toastStore.error(folderStore.error);
   }
 }
 
-async function handleDeleteFolder(): Promise<void> {
+function handleDeleteFolder(): void {
   if (!currentFolder.value || !isFolderOwner.value) return;
   folderStore.clearError();
+  showDeleteModal.value = true;
+}
 
-  const confirmed = window.confirm(
-    `Delete folder "${currentFolder.value.name}" and all items inside it? This action cannot be undone.`,
-  );
-  if (!confirmed) return;
+async function confirmDeleteFolder(): Promise<void> {
+  if (!currentFolder.value || !isFolderOwner.value) return;
+  const deletedName = currentFolder.value.name;
 
   const ok = await folderStore.deleteFolder(currentFolder.value.id);
   if (ok) {
+    showDeleteModal.value = false;
+    toastStore.success(`Folder "${deletedName}" deleted.`);
     await router.push({ name: "home" });
+  } else if (folderStore.error) {
+    toastStore.error(folderStore.error);
   }
+}
+
+function markThumbLoaded(itemId: string): void {
+  const next = new Set(loadedThumbIds.value);
+  next.add(itemId);
+  loadedThumbIds.value = next;
 }
 
 onMounted(async () => {
@@ -275,41 +300,58 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
       </header>
 
       <div
-        v-if="folderStore.error"
-        class="rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 text-sm text-rose-200"
-        role="alert"
-      >
-        {{ folderStore.error }}
-      </div>
-
-      <div
-        v-if="itemStore.error && !showCreateModal"
-        class="rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 text-sm text-rose-200"
-      >
-        {{ itemStore.error }}
-      </div>
-
-      <div
         v-if="itemStore.loading"
         class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
       >
-        <div
+        <SkeletonLoader
           v-for="n in 4"
           :key="n"
-          class="aspect-[2/3] animate-pulse rounded-xl bg-slate-800"
+          class="aspect-[2/3]"
         />
       </div>
 
       <div
         v-else-if="itemStore.items.length === 0 && !itemStore.error"
-        class="rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--panel-soft-bg)] p-12 text-center text-sm text-slate-400"
+        class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--panel-soft-bg)] px-6 py-16 text-center"
       >
-        <template v-if="searchQuery">
-          No items in {{ currentFolder.name }} matching '{{ searchQuery }}' found.
-        </template>
-        <template v-else>
-          No items in {{ currentFolder.name }} yet.
-        </template>
+        <div
+          class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--app-bg)] text-indigo-300"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="h-7 w-7"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"
+            />
+          </svg>
+        </div>
+        <h2 class="text-base font-semibold text-white">
+          <template v-if="searchQuery">No matching items</template>
+          <template v-else>{{ currentFolder.name }} is empty</template>
+        </h2>
+        <p class="mt-1.5 max-w-md text-sm text-slate-400">
+          <template v-if="searchQuery">
+            No items in {{ currentFolder.name }} matching '{{ searchQuery }}' were found.
+          </template>
+          <template v-else>
+            Start building this shelf by adding your first title via external search or manual entry.
+          </template>
+        </p>
+        <button
+          v-if="!searchQuery"
+          type="button"
+          class="mt-5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500"
+          @click="showCreateModal = true"
+        >
+          + Add First Item
+        </button>
       </div>
 
       <div
@@ -332,14 +374,22 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
             :to="{ name: 'item-detail', params: { id: item.id } }"
             class="flex items-center gap-4 px-4 py-3 transition hover:bg-slate-800/60"
           >
-            <div class="h-16 w-11 shrink-0 overflow-hidden rounded-lg border border-[var(--border-color)] bg-[var(--app-bg)]">
-              <img
-                v-if="item.cover_image_url"
-                :src="item.cover_image_url"
-                :alt="item.title"
-                loading="lazy"
-                class="h-full w-full object-cover"
-              />
+            <div class="relative h-16 w-11 shrink-0 overflow-hidden rounded-lg border border-[var(--border-color)] bg-[var(--app-bg)]">
+              <template v-if="item.cover_image_url">
+                <SkeletonLoader
+                  v-if="!loadedThumbIds.has(item.id)"
+                  class="absolute inset-0 h-full w-full"
+                  rounded-class="rounded-none"
+                />
+                <img
+                  :src="item.cover_image_url"
+                  :alt="item.title"
+                  loading="lazy"
+                  class="h-full w-full object-cover transition-opacity duration-300"
+                  :class="loadedThumbIds.has(item.id) ? 'opacity-100' : 'opacity-0'"
+                  @load="markThumbLoaded(item.id)"
+                />
+              </template>
               <div
                 v-else
                 class="flex h-full w-full items-center justify-center text-[10px] font-medium text-slate-500"
@@ -408,6 +458,30 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
         :folder-name="currentFolder.name"
         @close="showCreateModal = false"
         @created="handleItemCreated"
+      />
+
+      <PromptModal
+        :open="showRenameModal"
+        title="Rename Folder"
+        label="Folder Name"
+        :initial-value="currentFolder.name"
+        placeholder="Enter folder name..."
+        confirm-label="Save Name"
+        :max-length="100"
+        :loading="folderStore.saving"
+        @confirm="confirmRenameFolder"
+        @cancel="showRenameModal = false"
+      />
+
+      <ConfirmModal
+        :open="showDeleteModal"
+        title="Delete Folder"
+        :message="`Delete folder &quot;${currentFolder.name}&quot; and all items inside it? This action cannot be undone.`"
+        confirm-label="Delete Folder"
+        variant="danger"
+        :loading="folderStore.saving"
+        @confirm="confirmDeleteFolder"
+        @cancel="showDeleteModal = false"
       />
     </template>
   </section>

@@ -3,6 +3,7 @@ import axios from "axios";
 import { computed, onMounted, ref, watch } from "vue";
 import { apiClient } from "../api/client";
 import { useAuthStore } from "../stores/authStore";
+import { useToastStore } from "../stores/toastStore";
 import type {
   BgTheme,
   ColorTheme,
@@ -91,6 +92,7 @@ const VISIBILITY_OPTIONS: ReadonlyArray<{
 ];
 
 const authStore = useAuthStore();
+const toastStore = useToastStore();
 
 const bioDraft = ref<string>(authStore.user?.bio ?? "");
 const visibilityDraft = ref<ProfileVisibility>(
@@ -98,8 +100,6 @@ const visibilityDraft = ref<ProfileVisibility>(
 );
 const uploadingBg = ref(false);
 const uploadingAvatar = ref(false);
-const uploadError = ref<string | null>(null);
-const statusMessage = ref<string | null>(null);
 
 const selectedTheme = computed(() =>
   authStore.user?.theme === "light" ? "light" : "dark",
@@ -152,9 +152,11 @@ onMounted(async () => {
 });
 
 function clearAlerts(): void {
-  statusMessage.value = null;
-  uploadError.value = null;
   authStore.clearError();
+}
+
+function notifyError(message: string): void {
+  toastStore.error(message);
 }
 
 function extractAxiosError(err: unknown, fallback: string): string {
@@ -177,13 +179,13 @@ async function handleAvatarChange(event: Event): Promise<void> {
   clearAlerts();
 
   if (!ALLOWED_TYPES.has(file.type)) {
-    uploadError.value = "Avatar must be a JPEG, PNG, or WebP image.";
+    notifyError("Avatar must be a JPEG, PNG, or WebP image.");
     input.value = "";
     return;
   }
 
   if (file.size > MAX_AVATAR_FILE_SIZE_BYTES) {
-    uploadError.value = "Avatar image must be 2 MB or smaller.";
+    notifyError("Avatar image must be 2 MB or smaller.");
     input.value = "";
     return;
   }
@@ -203,10 +205,12 @@ async function handleAvatarChange(event: Event): Promise<void> {
       avatar_url: uploadRes.data.data.url,
     });
     if (ok) {
-      statusMessage.value = "Profile avatar updated.";
+      toastStore.success("Profile avatar updated.");
+    } else if (authStore.error) {
+      notifyError(authStore.error);
     }
   } catch (err) {
-    uploadError.value = extractAxiosError(err, "Failed to upload avatar.");
+    notifyError(extractAxiosError(err, "Failed to upload avatar."));
   } finally {
     uploadingAvatar.value = false;
     input.value = "";
@@ -217,7 +221,9 @@ async function handleRemoveAvatar(): Promise<void> {
   clearAlerts();
   const ok = await authStore.updateSettings({ avatar_url: null });
   if (ok) {
-    statusMessage.value = "Avatar removed.";
+    toastStore.info("Avatar removed.");
+  } else if (authStore.error) {
+    notifyError(authStore.error);
   }
 }
 
@@ -225,13 +231,15 @@ async function handleSaveBio(): Promise<void> {
   clearAlerts();
   const trimmed = bioDraft.value.trim();
   if (trimmed.length > MAX_BIO_LENGTH) {
-    uploadError.value = `Bio cannot exceed ${MAX_BIO_LENGTH} characters.`;
+    notifyError(`Bio cannot exceed ${MAX_BIO_LENGTH} characters.`);
     return;
   }
 
   const ok = await authStore.updateSettings({ bio: trimmed });
   if (ok) {
-    statusMessage.value = "Profile bio saved.";
+    toastStore.success("Profile bio saved.");
+  } else if (authStore.error) {
+    notifyError(authStore.error);
   }
 }
 
@@ -239,7 +247,11 @@ async function handleSelectTheme(mode: "dark" | "light"): Promise<void> {
   clearAlerts();
   const ok = await authStore.updateSettings({ theme: mode });
   if (ok) {
-    statusMessage.value = `Theme switched to ${mode === "light" ? "Light" : "Dark"} mode.`;
+    toastStore.success(
+      `Theme switched to ${mode === "light" ? "Light" : "Dark"} mode.`,
+    );
+  } else if (authStore.error) {
+    notifyError(authStore.error);
   }
 }
 
@@ -247,7 +259,9 @@ async function handleSelectColorTheme(accent: ColorTheme): Promise<void> {
   clearAlerts();
   const ok = await authStore.updateSettings({ color_theme: accent });
   if (ok) {
-    statusMessage.value = `Color accent updated to ${accent}.`;
+    toastStore.success(`Color accent updated to ${accent}.`);
+  } else if (authStore.error) {
+    notifyError(authStore.error);
   }
 }
 
@@ -257,7 +271,9 @@ async function handleSelectBgTheme(bgTheme: BgTheme): Promise<void> {
   if (ok) {
     const label =
       BG_THEME_OPTIONS.find((opt) => opt.value === bgTheme)?.label ?? bgTheme;
-    statusMessage.value = `Background tint updated to ${label}.`;
+    toastStore.success(`Background tint updated to ${label}.`);
+  } else if (authStore.error) {
+    notifyError(authStore.error);
   }
 }
 
@@ -265,7 +281,11 @@ async function handleSelectLayout(layout: ViewLayout): Promise<void> {
   clearAlerts();
   const ok = await authStore.updateSettings({ default_layout: layout });
   if (ok) {
-    statusMessage.value = `Default folder layout set to ${layout === "LIST" ? "List" : "Grid"}.`;
+    toastStore.success(
+      `Default folder layout set to ${layout === "LIST" ? "List" : "Grid"}.`,
+    );
+  } else if (authStore.error) {
+    notifyError(authStore.error);
   }
 }
 
@@ -275,7 +295,9 @@ async function handleVisibilityChange(): Promise<void> {
     profile_visibility: visibilityDraft.value,
   });
   if (ok) {
-    statusMessage.value = "Profile visibility updated.";
+    toastStore.success("Profile visibility updated.");
+  } else if (authStore.error) {
+    notifyError(authStore.error);
   }
 }
 
@@ -287,13 +309,13 @@ async function handleBgFileChange(event: Event): Promise<void> {
   clearAlerts();
 
   if (!ALLOWED_TYPES.has(file.type)) {
-    uploadError.value = "Please select a JPEG, PNG, or WebP image file.";
+    notifyError("Please select a JPEG, PNG, or WebP image file.");
     input.value = "";
     return;
   }
 
   if (file.size > MAX_BG_FILE_SIZE_BYTES) {
-    uploadError.value = "Background image file must be 5 MB or smaller.";
+    notifyError("Background image file must be 5 MB or smaller.");
     input.value = "";
     return;
   }
@@ -316,11 +338,12 @@ async function handleBgFileChange(event: Event): Promise<void> {
     });
 
     if (saved) {
-      statusMessage.value =
-        "Custom background uploaded and saved to your profile.";
+      toastStore.success("Custom background uploaded and saved to your profile.");
+    } else if (authStore.error) {
+      notifyError(authStore.error);
     }
   } catch (err) {
-    uploadError.value = extractAxiosError(err, "Failed to upload background.");
+    notifyError(extractAxiosError(err, "Failed to upload background."));
   } finally {
     uploadingBg.value = false;
     input.value = "";
@@ -331,14 +354,16 @@ async function handleRemoveBackground(): Promise<void> {
   clearAlerts();
   const ok = await authStore.updateSettings({ custom_bg_url: null });
   if (ok) {
-    statusMessage.value = "Custom background removed.";
+    toastStore.info("Custom background removed.");
+  } else if (authStore.error) {
+    notifyError(authStore.error);
   }
 }
 </script>
 
 <template>
   <section class="mx-auto max-w-3xl space-y-8">
-    <header class="border-b border-slate-800 pb-5">
+    <header class="border-b border-[var(--border-color)] pb-5">
       <p class="text-xs font-semibold uppercase tracking-widest text-indigo-400">
         Account &amp; Personalization
       </p>
@@ -349,22 +374,6 @@ async function handleRemoveBackground(): Promise<void> {
         Manage your public profile, appearance, folder layout preferences, and privacy.
       </p>
     </header>
-
-    <div
-      v-if="statusMessage"
-      class="rounded-xl border border-emerald-500/40 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200"
-      role="status"
-    >
-      {{ statusMessage }}
-    </div>
-
-    <div
-      v-if="uploadError || authStore.error"
-      class="rounded-xl border border-rose-500/40 bg-rose-950/30 px-4 py-3 text-sm text-rose-200"
-      role="alert"
-    >
-      {{ uploadError ?? authStore.error }}
-    </div>
 
     <!-- 1. Profile Section -->
     <section

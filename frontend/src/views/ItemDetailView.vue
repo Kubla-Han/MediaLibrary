@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
+import SkeletonLoader from "../components/SkeletonLoader.vue";
 import { useAuthStore } from "../stores/authStore";
 import { useItemStore } from "../stores/itemStore";
+import { useToastStore } from "../stores/toastStore";
 import type { TrackingStatusValue } from "../types/media";
 
 const RATING_SCALE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -53,12 +55,13 @@ const props = defineProps<{
 const route = useRoute();
 const authStore = useAuthStore();
 const itemStore = useItemStore();
+const toastStore = useToastStore();
 
 const imageFailed = ref(false);
+const imageLoaded = ref(false);
 const rating = ref<number | null>(null);
 const reviewText = ref("");
 const validationError = ref<string | null>(null);
-const submitSuccess = ref(false);
 const isSubmitting = ref(false);
 
 const item = computed(() => itemStore.currentItem);
@@ -113,19 +116,32 @@ async function handleSelectTrackingStatus(
 ): Promise<void> {
   if (!item.value || itemStore.statusUpdating) return;
   if (currentTrackingStatus.value === status) return;
-  await itemStore.updateItemStatus(item.value.id, status);
+  const saved = await itemStore.updateItemStatus(item.value.id, status);
+  if (saved) {
+    const label =
+      TRACKING_STATUS_OPTIONS.find((opt) => opt.value === status)?.label ??
+      status;
+    toastStore.success(`Status updated to "${label}".`);
+  } else if (itemStore.statusError) {
+    toastStore.error(itemStore.statusError);
+  }
 }
 
 async function handleClearTrackingStatus(): Promise<void> {
   if (!item.value || itemStore.statusUpdating) return;
   if (!currentTrackingStatus.value) return;
-  await itemStore.deleteItemStatus(item.value.id);
+  const ok = await itemStore.deleteItemStatus(item.value.id);
+  if (ok) {
+    toastStore.info("Tracking status cleared.");
+  } else if (itemStore.statusError) {
+    toastStore.error(itemStore.statusError);
+  }
 }
 
 async function loadItem(itemId: string): Promise<void> {
   imageFailed.value = false;
+  imageLoaded.value = false;
   validationError.value = null;
-  submitSuccess.value = false;
   rating.value = null;
   reviewText.value = "";
   itemStore.clearStatusError();
@@ -142,19 +158,22 @@ function formatReviewDate(isoDate: string): string {
   }).format(parsed);
 }
 
+function handleImageLoad(): void {
+  imageLoaded.value = true;
+}
+
 function handleImageError(): void {
   imageFailed.value = true;
+  imageLoaded.value = true;
 }
 
 function selectRating(score: number): void {
   rating.value = score;
   validationError.value = null;
-  submitSuccess.value = false;
 }
 
 async function handleSubmitReview(): Promise<void> {
   validationError.value = null;
-  submitSuccess.value = false;
   itemStore.clearError();
 
   if (
@@ -182,9 +201,11 @@ async function handleSubmitReview(): Promise<void> {
     });
 
     if (ok) {
-      submitSuccess.value = true;
+      toastStore.success("Your review has been saved.");
       reviewText.value = "";
       rating.value = null;
+    } else if (itemStore.error) {
+      toastStore.error(itemStore.error);
     }
   } finally {
     isSubmitting.value = false;
@@ -273,15 +294,23 @@ watch(
       >
         <!-- Cover Image -->
         <div
-          class="relative aspect-[2/3] w-full max-w-[260px] justify-self-center overflow-hidden rounded-xl border border-slate-800 bg-slate-800 md:justify-self-start"
+          class="relative aspect-[2/3] w-full max-w-[260px] justify-self-center overflow-hidden rounded-xl border border-[var(--border-color)] bg-slate-800 md:justify-self-start"
         >
-          <img
-            v-if="item.cover_image_url && !imageFailed"
-            :src="item.cover_image_url"
-            :alt="item.title"
-            class="h-full w-full object-cover"
-            @error="handleImageError"
-          />
+          <template v-if="item.cover_image_url && !imageFailed">
+            <SkeletonLoader
+              v-if="!imageLoaded"
+              class="absolute inset-0 h-full w-full"
+              rounded-class="rounded-none"
+            />
+            <img
+              :src="item.cover_image_url"
+              :alt="item.title"
+              class="h-full w-full object-cover transition-opacity duration-300"
+              :class="imageLoaded ? 'opacity-100' : 'opacity-0'"
+              @load="handleImageLoad"
+              @error="handleImageError"
+            />
+          </template>
           <div
             v-else
             class="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-800 to-slate-900 px-4 text-center text-slate-500"
@@ -578,29 +607,13 @@ watch(
               />
             </div>
 
-            <!-- Validation / API Feedback -->
+            <!-- Validation Feedback -->
             <div
               v-if="validationError"
               class="rounded-lg border border-amber-500/40 bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-200"
               role="alert"
             >
               {{ validationError }}
-            </div>
-
-            <div
-              v-if="itemStore.error"
-              class="rounded-lg border border-rose-500/40 bg-rose-950/30 px-3.5 py-2.5 text-xs text-rose-200"
-              role="alert"
-            >
-              {{ itemStore.error }}
-            </div>
-
-            <div
-              v-if="submitSuccess"
-              class="rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-3.5 py-2.5 text-xs text-emerald-200"
-              role="status"
-            >
-              Your review has been saved and the ratings list is updated.
             </div>
 
             <button
