@@ -29,6 +29,7 @@ function loadStoredUser(): AuthUser | null {
       bio: parsed.bio ?? "",
       profile_visibility: parsed.profile_visibility ?? "PUBLIC",
       color_theme: parsed.color_theme ?? "indigo",
+      bg_theme: parsed.bg_theme ?? "slate",
       default_layout: parsed.default_layout ?? "GRID",
     };
   } catch {

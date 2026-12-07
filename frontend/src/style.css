@@ -56,10 +56,108 @@
   --accent-text: var(--color-indigo-300);
 }
 
-/* Global subtle scrollbar styling blending into dark slate-950 / slate-900 */
+/* Muted Background Theme Tokens (driven by data-bg-theme + .light) */
+:root,
+[data-bg-theme="slate"] {
+  --app-bg: #020617;
+  --app-soft-bg: rgba(2, 6, 23, 0.9);
+  --panel-bg: #0f172a;
+  --panel-soft-bg: rgba(15, 23, 42, 0.78);
+  --border-color: #1e293b;
+  --border-subtle: #334155;
+}
+
+:root.light,
+[data-bg-theme="slate"].light {
+  --app-bg: #f8fafc;
+  --app-soft-bg: rgba(248, 250, 252, 0.92);
+  --panel-bg: #ffffff;
+  --panel-soft-bg: rgba(255, 255, 255, 0.9);
+  --border-color: #cbd5e1;
+  --border-subtle: #94a3b8;
+}
+
+[data-bg-theme="mocha"] {
+  --app-bg: #120f0d;
+  --app-soft-bg: rgba(18, 15, 13, 0.9);
+  --panel-bg: #1c1714;
+  --panel-soft-bg: rgba(28, 23, 20, 0.82);
+  --border-color: #2e2621;
+  --border-subtle: #42362f;
+}
+
+[data-bg-theme="mocha"].light {
+  --app-bg: #f3ede7;
+  --app-soft-bg: rgba(243, 237, 231, 0.92);
+  --panel-bg: #fbf8f4;
+  --panel-soft-bg: rgba(251, 248, 244, 0.92);
+  --border-color: #ddd2c7;
+  --border-subtle: #c5b6a7;
+}
+
+[data-bg-theme="sage"] {
+  --app-bg: #0f1411;
+  --app-soft-bg: rgba(15, 20, 17, 0.9);
+  --panel-bg: #161c18;
+  --panel-soft-bg: rgba(22, 28, 24, 0.82);
+  --border-color: #242e28;
+  --border-subtle: #344239;
+}
+
+[data-bg-theme="sage"].light {
+  --app-bg: #eef2eb;
+  --app-soft-bg: rgba(238, 242, 235, 0.92);
+  --panel-bg: #f8faf6;
+  --panel-soft-bg: rgba(248, 250, 246, 0.92);
+  --border-color: #d4ddd0;
+  --border-subtle: #b7c6b1;
+}
+
+[data-bg-theme="lavender"] {
+  --app-bg: #110f17;
+  --app-soft-bg: rgba(17, 15, 23, 0.9);
+  --panel-bg: #191622;
+  --panel-soft-bg: rgba(25, 22, 34, 0.82);
+  --border-color: #2a2538;
+  --border-subtle: #3b344f;
+}
+
+[data-bg-theme="lavender"].light {
+  --app-bg: #f1eef7;
+  --app-soft-bg: rgba(241, 238, 247, 0.92);
+  --panel-bg: #f9f7fc;
+  --panel-soft-bg: rgba(249, 247, 252, 0.92);
+  --border-color: #dcd5e8;
+  --border-subtle: #c2b7d6;
+}
+
+[data-bg-theme="dusty-blue"] {
+  --app-bg: #0e1319;
+  --app-soft-bg: rgba(14, 19, 25, 0.9);
+  --panel-bg: #151c24;
+  --panel-soft-bg: rgba(21, 28, 36, 0.82);
+  --border-color: #232e3b;
+  --border-subtle: #324254;
+}
+
+[data-bg-theme="dusty-blue"].light {
+  --app-bg: #ebf0f5;
+  --app-soft-bg: rgba(235, 240, 245, 0.92);
+  --panel-bg: #f6f9fc;
+  --panel-soft-bg: rgba(246, 249, 252, 0.92);
+  --border-color: #cfd9e4;
+  --border-subtle: #b2c2d4;
+}
+
+body {
+  background-color: var(--app-bg);
+  color: #f1f5f9;
+}
+
+/* Global subtle scrollbar styling driven by theme variables */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #334155 #020617;
+  scrollbar-color: var(--border-subtle) var(--app-bg);
 }
 
 ::-webkit-scrollbar {
@@ -68,42 +166,21 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #020617;
+  background: var(--app-bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #334155;
+  background-color: var(--border-subtle);
   border-radius: 9999px;
-  border: 2px solid #020617;
+  border: 2px solid var(--app-bg);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #475569;
+  background-color: #64748b;
 }
 
 ::-webkit-scrollbar-corner {
-  background: #020617;
-}
-
-.light * {
-  scrollbar-color: #cbd5e1 #f1f5f9;
-}
-
-.light ::-webkit-scrollbar-track {
-  background: #f1f5f9;
-}
-
-.light ::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
-  border-color: #f1f5f9;
-}
-
-.light ::-webkit-scrollbar-thumb:hover {
-  background-color: #94a3b8;
-}
-
-.light ::-webkit-scrollbar-corner {
-  background: #f1f5f9;
+  background: var(--app-bg);
 }
 
 /* Light theme surface & typography overrides when .light is active */
@@ -113,7 +190,7 @@
 
 .light body,
 body.light {
-  background-color: #f8fafc;
+  background-color: var(--app-bg);
   color: #0f172a;
 }
 
@@ -122,7 +199,7 @@ body.light {
 .light .bg-slate-950\/85,
 .light .bg-slate-950\/80,
 .light .bg-slate-950\/60 {
-  background-color: rgba(255, 255, 255, 0.92);
+  background-color: var(--app-soft-bg);
 }
 
 .light .bg-slate-900,
@@ -131,21 +208,21 @@ body.light {
 .light .bg-slate-900\/70,
 .light .bg-slate-900\/60,
 .light .bg-slate-900\/40 {
-  background-color: rgba(255, 255, 255, 0.88);
+  background-color: var(--panel-soft-bg);
 }
 
 .light .bg-slate-800,
 .light .bg-slate-800\/80,
 .light .bg-slate-800\/70,
 .light .bg-slate-800\/60 {
-  background-color: #f1f5f9;
+  background-color: var(--app-bg);
 }
 
 .light .border-slate-800,
 .light .border-slate-800\/80,
 .light .border-slate-700,
 .light .border-slate-700\/80 {
-  border-color: #cbd5e1;
+  border-color: var(--border-color);
 }
 
 .light .text-white:not(.bg-indigo-600):not(.bg-emerald-600):not(.bg-rose-600) {

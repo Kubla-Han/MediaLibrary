@@ -29,6 +29,7 @@ const firstFolderSlug = computed(
 
 const isLightTheme = computed(() => authStore.user?.theme === "light");
 const activeColorTheme = computed(() => authStore.user?.color_theme || "indigo");
+const activeBgTheme = computed(() => authStore.user?.bg_theme || "slate");
 
 function resolveUploadUrl(raw?: string | null): string | null {
   if (!raw) return null;
@@ -71,6 +72,12 @@ function syncRootColorTheme(colorTheme: string): void {
   document.body.setAttribute("data-theme", colorTheme);
 }
 
+function syncRootBgTheme(bgTheme: string): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.setAttribute("data-bg-theme", bgTheme);
+  document.body.setAttribute("data-bg-theme", bgTheme);
+}
+
 watch(
   isLightTheme,
   (light) => {
@@ -83,6 +90,14 @@ watch(
   activeColorTheme,
   (colorTheme) => {
     syncRootColorTheme(colorTheme);
+  },
+  { immediate: true },
+);
+
+watch(
+  activeBgTheme,
+  (bgTheme) => {
+    syncRootBgTheme(bgTheme);
   },
   { immediate: true },
 );
@@ -181,10 +196,10 @@ async function handleLogout(): Promise<void> {
 <template>
   <div
     :class="[
-      'flex min-h-screen flex-col transition-colors duration-200',
+      'flex min-h-screen flex-col bg-[var(--app-bg)] transition-colors duration-200',
       isLightTheme
-        ? 'light bg-slate-50 text-slate-900'
-        : 'bg-slate-950 text-slate-100',
+        ? 'light text-slate-900'
+        : 'text-slate-100',
     ]"
     :style="appContainerStyle"
   >
@@ -199,7 +214,7 @@ async function handleLogout(): Promise<void> {
       "
     >
     <header
-      class="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md"
+      class="sticky top-0 z-40 border-b border-[var(--border-color)] bg-[var(--app-soft-bg)] backdrop-blur-md"
     >
       <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -240,7 +255,7 @@ async function handleLogout(): Promise<void> {
                 type="search"
                 aria-label="Search media items"
                 placeholder="Search titles (e.g., Dune, Elden Ring)..."
-                class="w-full rounded-xl border border-slate-800 bg-slate-900/90 py-2 pl-9 pr-8 text-sm text-slate-100 placeholder-slate-500 transition focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                class="w-full rounded-xl border border-[var(--border-color)] bg-[var(--panel-bg)] py-2 pl-9 pr-8 text-sm text-slate-100 placeholder-slate-500 transition focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               />
               <button
                 v-if="searchQuery.length > 0"
@@ -254,7 +269,7 @@ async function handleLogout(): Promise<void> {
             </div>
             <button
               type="submit"
-              class="shrink-0 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-500/70 hover:bg-indigo-600 hover:text-white"
+              class="shrink-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--panel-bg)] px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:border-indigo-500/70 hover:bg-indigo-600 hover:text-white"
             >
               Search
             </button>
@@ -281,7 +296,7 @@ async function handleLogout(): Promise<void> {
                   name: 'user-profile',
                   params: { username: authStore.user.username },
                 }"
-                class="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1.5 transition hover:border-indigo-500/60"
+                class="flex items-center gap-2 rounded-lg border border-[var(--border-color)] bg-[var(--panel-bg)] px-2.5 py-1.5 transition hover:border-indigo-500/60"
                 title="View your profile"
               >
                 <img
@@ -302,7 +317,7 @@ async function handleLogout(): Promise<void> {
               </RouterLink>
               <button
                 type="button"
-                class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 sm:text-sm"
+                class="rounded-lg border border-[var(--border-subtle)] bg-[var(--panel-bg)] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 sm:text-sm"
                 @click="handleLogout"
               >
                 Log out
@@ -394,7 +409,7 @@ async function handleLogout(): Promise<void> {
       <RouterView />
     </main>
 
-    <footer class="border-t border-slate-800/80 bg-slate-950 py-6 text-center text-xs text-slate-500">
+    <footer class="border-t border-[var(--border-color)] bg-[var(--app-bg)] py-6 text-center text-xs text-slate-500">
       Digital Bookshelf &middot; Custom Media Folders, Reviews, Friends &amp; Tier Lists
     </footer>
 
@@ -408,7 +423,7 @@ async function handleLogout(): Promise<void> {
       @click.self="closeNewFolderModal"
     >
       <div
-        class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl"
+        class="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--panel-bg)] p-6 shadow-2xl"
       >
         <div class="flex items-center justify-between">
           <h2 id="create-folder-modal-title" class="text-lg font-bold text-white">

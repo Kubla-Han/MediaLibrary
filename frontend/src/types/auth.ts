@@ -1,6 +1,7 @@
 export type ProfileVisibility = "PUBLIC" | "FRIENDS_ONLY" | "PRIVATE";
 export type ViewLayout = "GRID" | "LIST";
 export type ColorTheme = "indigo" | "emerald" | "amber" | "rose";
+export type BgTheme = "slate" | "mocha" | "sage" | "lavender" | "dusty-blue";
 
 export interface AuthUser {
   id: string;
@@ -12,6 +13,7 @@ export interface AuthUser {
   bio: string;
   profile_visibility: ProfileVisibility;
   color_theme: string;
+  bg_theme: string;
   default_layout: ViewLayout;
   created_at: string;
   updated_at: string;
@@ -40,6 +42,7 @@ export interface UpdateSettingsPayload {
   bio?: string;
   profile_visibility?: ProfileVisibility;
   color_theme?: ColorTheme;
+  bg_theme?: BgTheme;
   default_layout?: ViewLayout;
 }
 
