@@ -10,6 +10,7 @@ import { healthRouter } from "./routes/health.routes";
 import { itemRouter } from "./routes/item.routes";
 import { metadataRouter } from "./routes/metadata.routes";
 import { reviewRouter } from "./routes/review.routes";
+import { searchRouter } from "./routes/search.routes";
 import { statusRouter } from "./routes/status.routes";
 import { tierListRouter } from "./routes/tierlist.routes";
 import { uploadRouter } from "./routes/upload.routes";
@@ -31,6 +32,7 @@ export function createApp(): express.Express {
   app.use("/api/items", statusRouter);
   app.use("/api/metadata", metadataRouter);
   app.use("/api/reviews", reviewRouter);
+  app.use("/api/search", searchRouter);
   app.use("/api/upload", uploadRouter);
   app.use("/api/users", userRouter);
   app.use("/api/friends", friendRouter);

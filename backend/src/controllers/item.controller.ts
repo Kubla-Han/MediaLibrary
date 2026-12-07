@@ -20,7 +20,8 @@ export async function getItemsHandler(
   res: Response,
 ): Promise<void> {
   const { query } = getValidated<unknown, GetItemsQuery>(res);
-  const result = await listItems(query);
+  const currentUser = getOptionalAuthenticatedUser(res);
+  const result = await listItems(query, currentUser?.id);
   res.status(200).json(result);
 }
 

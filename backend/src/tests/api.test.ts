@@ -27,6 +27,7 @@ import {
 } from "../schemas/item.schema";
 import { searchMetadataQuerySchema } from "../schemas/metadata.schema";
 import { upsertReviewBodySchema } from "../schemas/review.schema";
+import { globalSearchQuerySchema } from "../schemas/search.schema";
 import { upsertItemStatusBodySchema } from "../schemas/status.schema";
 import {
   createTierListBodySchema,
@@ -1020,5 +1021,42 @@ describe("Extended user settings, avatar upload & privacy route guards", () => {
       { authorization: "Bearer bad-token" },
     );
     assert.equal(badProfileToken.statusCode, 401);
+  });
+});
+
+describe("Global search schema & route validation", () => {
+  it("validates globalSearchQuerySchema", () => {
+    const parsed = globalSearchQuerySchema.parse({ q: "  Dune  " });
+    assert.equal(parsed.q, "Dune");
+
+    assert.equal(globalSearchQuerySchema.safeParse({ q: "   " }).success, false);
+    assert.equal(
+      globalSearchQuerySchema.safeParse({ q: "a".repeat(101) }).success,
+      false,
+    );
+  });
+
+  it("validates query params and optionalAuth on GET /api/search and GET /api/items", async () => {
+    process.env["DATABASE_URL"] ??=
+      "postgresql://postgres:postgres@localhost:5432/digital_bookshelf?schema=public";
+    process.env["JWT_SECRET"] = "test-jwt-secret";
+    const { createApp } = await import("../app");
+    const fullApp = createApp();
+
+    const emptySearch = await dispatchRequest(fullApp, "GET", "/api/search?q=%20");
+    assert.equal(emptySearch.statusCode, 400);
+
+    const badSearchToken = await dispatchRequest(
+      fullApp,
+      "GET",
+      "/api/search?q=dune",
+      { authorization: "Bearer bad-token" },
+    );
+    assert.equal(badSearchToken.statusCode, 401);
+
+    const badItemsToken = await dispatchRequest(fullApp, "GET", "/api/items", {
+      authorization: "Bearer bad-token",
+    });
+    assert.equal(badItemsToken.statusCode, 401);
   });
 });

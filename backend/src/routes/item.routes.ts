@@ -16,6 +16,7 @@ export const itemRouter = Router();
 
 itemRouter.get(
   "/",
+  optionalAuth,
   validate({ query: getItemsQuerySchema }),
   getItemsHandler,
 );

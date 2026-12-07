@@ -4,7 +4,7 @@ import type { CreateItemBody, GetItemsQuery } from "../schemas/item.schema";
 import { AppError } from "../utils/appError";
 
 export interface PaginatedItemsResult {
-  data: Awaited<ReturnType<typeof prisma.item.findMany>>;
+  data: unknown[];
   meta: {
     total: number;
     page: number;
@@ -17,10 +17,11 @@ export interface PaginatedItemsResult {
 
 /**
  * Fetches a paginated list of media items, optionally filtered by folder_id
- * and case-insensitive title search.
+ * and case-insensitive title search. Includes `user_status` when `currentUserId` is provided.
  */
 export async function listItems(
   query: GetItemsQuery,
+  currentUserId?: string,
 ): Promise<PaginatedItemsResult> {
   const { folder_id, search, page, limit } = query;
   const skip = (page - 1) * limit;
@@ -51,15 +52,36 @@ export async function listItems(
             slug: true,
           },
         },
+        ...(currentUserId
+          ? {
+              itemStatuses: {
+                where: { user_id: currentUserId },
+                take: 1,
+              },
+            }
+          : {}),
       },
     }),
     prisma.item.count({ where }),
   ]);
 
+  const enrichedItems = items.map((item) => {
+    const maybeStatuses = (
+      item as typeof item & { itemStatuses?: unknown[] }
+    ).itemStatuses;
+    const { itemStatuses: _ignored, ...rest } = item as typeof item & {
+      itemStatuses?: unknown[];
+    };
+    return {
+      ...rest,
+      user_status: maybeStatuses?.[0] ?? null,
+    };
+  });
+
   const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
 
   return {
-    data: items,
+    data: enrichedItems,
     meta: {
       total,
       page,
