@@ -50,6 +50,7 @@ model User {
   bio                String            @default("") @db.VarChar(500)
   profile_visibility ProfileVisibility @default(PUBLIC)
   color_theme        String            @default("indigo") @db.VarChar(32)
+  bg_theme           String            @default("slate") @db.VarChar(32)
   default_layout     ViewLayout        @default(GRID)
   created_at         DateTime          @default(now())
   updated_at         DateTime          @updatedAt

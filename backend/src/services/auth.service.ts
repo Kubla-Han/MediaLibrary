@@ -17,6 +17,7 @@ export interface PublicUser {
   bio: string;
   profile_visibility: ProfileVisibility;
   color_theme: string;
+  bg_theme: string;
   default_layout: ViewLayout;
   created_at: Date;
   updated_at: Date;
@@ -50,6 +51,7 @@ export async function registerUser(input: RegisterBody): Promise<AuthResult> {
       bio: true,
       profile_visibility: true,
       color_theme: true,
+      bg_theme: true,
       default_layout: true,
       created_at: true,
       updated_at: true,

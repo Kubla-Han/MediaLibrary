@@ -962,6 +962,7 @@ describe("Extended user settings, avatar upload & privacy route guards", () => {
       bio: "  Avid sci-fi reader and RPG fan.  ",
       profile_visibility: "FRIENDS_ONLY",
       color_theme: "emerald",
+      bg_theme: "sage",
       default_layout: "LIST",
       theme: "light",
     });
@@ -969,6 +970,7 @@ describe("Extended user settings, avatar upload & privacy route guards", () => {
     assert.equal(valid.bio, "Avid sci-fi reader and RPG fan.");
     assert.equal(valid.profile_visibility, "FRIENDS_ONLY");
     assert.equal(valid.color_theme, "emerald");
+    assert.equal(valid.bg_theme, "sage");
     assert.equal(valid.default_layout, "LIST");
 
     assert.equal(
@@ -977,6 +979,10 @@ describe("Extended user settings, avatar upload & privacy route guards", () => {
     );
     assert.equal(
       updateSettingsBodySchema.safeParse({ color_theme: "purple" }).success,
+      false,
+    );
+    assert.equal(
+      updateSettingsBodySchema.safeParse({ bg_theme: "neon-pink" }).success,
       false,
     );
     assert.equal(

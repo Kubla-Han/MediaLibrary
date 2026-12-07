@@ -1,6 +1,13 @@
 import { z } from "zod";
 
 export const COLOR_THEMES = ["indigo", "emerald", "amber", "rose"] as const;
+export const BG_THEMES = [
+  "slate",
+  "mocha",
+  "sage",
+  "lavender",
+  "dusty-blue",
+] as const;
 export const PROFILE_VISIBILITIES = [
   "PUBLIC",
   "FRIENDS_ONLY",
@@ -59,6 +66,12 @@ export const updateSettingsBodySchema = z.object({
   color_theme: z
     .enum(COLOR_THEMES, {
       error: "Color theme must be one of: indigo, emerald, amber, rose",
+    })
+    .optional(),
+  bg_theme: z
+    .enum(BG_THEMES, {
+      error:
+        "Background theme must be one of: slate, mocha, sage, lavender, dusty-blue",
     })
     .optional(),
   default_layout: z

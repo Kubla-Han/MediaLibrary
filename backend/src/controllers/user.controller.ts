@@ -26,6 +26,7 @@ const SAFE_ME_USER_SELECT = {
   bio: true,
   profile_visibility: true,
   color_theme: true,
+  bg_theme: true,
   default_layout: true,
   created_at: true,
   updated_at: true,
@@ -143,6 +144,7 @@ export async function updateMySettingsHandler(
       ...(body.color_theme !== undefined
         ? { color_theme: body.color_theme }
         : {}),
+      ...(body.bg_theme !== undefined ? { bg_theme: body.bg_theme } : {}),
       ...(body.default_layout !== undefined
         ? { default_layout: body.default_layout }
         : {}),
