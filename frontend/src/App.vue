@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import { apiClient } from "./api/client";
+import Omnibar from "./components/Omnibar.vue";
 import ToastContainer from "./components/ToastContainer.vue";
 import { useAuthStore } from "./stores/authStore";
 import { useFeedStore } from "./stores/feedStore";
@@ -20,6 +21,7 @@ const searchQuery = ref(
 );
 
 const showNewFolderModal = ref(false);
+const showOmnibar = ref(false);
 const newFolderName = ref("");
 const newFolderPublic = ref(true);
 const folderFormError = ref<string | null>(null);
@@ -103,10 +105,26 @@ watch(
   { immediate: true },
 );
 
+function handleGlobalKeydown(event: KeyboardEvent): void {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    showOmnibar.value = !showOmnibar.value;
+  }
+}
+
 onMounted(() => {
+  if (typeof window !== "undefined") {
+    window.addEventListener("keydown", handleGlobalKeydown);
+  }
   void folderStore.fetchFolders();
   if (authStore.isAuthenticated) {
     void authStore.fetchMe();
+  }
+});
+
+onBeforeUnmount(() => {
+  if (typeof window !== "undefined") {
+    window.removeEventListener("keydown", handleGlobalKeydown);
   }
 });
 
@@ -380,6 +398,19 @@ async function handleLogout(): Promise<void> {
           </button>
 
           <div class="ml-auto flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--panel-bg)] px-3 py-1.5 text-sm font-medium text-slate-200 transition hover:border-indigo-500/60 hover:text-white"
+              @click="showOmnibar = true"
+            >
+              <span>Search</span>
+              <kbd
+                class="hidden rounded border border-[var(--border-color)] bg-[var(--app-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 sm:inline-block"
+              >
+                Ctrl+K
+              </kbd>
+            </button>
+
             <RouterLink
               v-if="authStore.isAuthenticated"
               :to="{ name: 'feed' }"
@@ -508,6 +539,7 @@ async function handleLogout(): Promise<void> {
       </div>
     </div>
     </div>
+    <Omnibar :open="showOmnibar" @close="showOmnibar = false" />
     <ToastContainer />
   </div>
 </template>
