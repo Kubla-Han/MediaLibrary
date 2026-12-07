@@ -198,7 +198,7 @@ watch(
     <!-- Privacy Lockout State (403) -->
     <div
       v-else-if="isPrivacyLocked"
-      class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 px-6 py-14 text-center"
+      class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] px-6 py-14 text-center"
       role="status"
     >
       <div
@@ -249,7 +249,7 @@ watch(
     <!-- Profile Content -->
     <template v-else-if="profile">
       <header
-        class="flex flex-col justify-between gap-6 rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/40 p-6 sm:flex-row sm:items-center sm:p-8"
+        class="flex flex-col justify-between gap-6 rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-6 sm:flex-row sm:items-center sm:p-8"
       >
         <div class="flex items-start gap-4">
           <div
@@ -385,7 +385,7 @@ watch(
 
         <div class="grid gap-4 sm:grid-cols-2">
           <div
-            class="rounded-2xl border border-slate-800 bg-slate-900/70 p-6"
+            class="rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-6"
           >
             <p class="text-xs font-medium uppercase tracking-wider text-slate-400">
               Total Reviews
@@ -396,7 +396,7 @@ watch(
           </div>
 
           <div
-            class="rounded-2xl border border-slate-800 bg-slate-900/70 p-6"
+            class="rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-6"
           >
             <p class="text-xs font-medium uppercase tracking-wider text-slate-400">
               Average Rating Given

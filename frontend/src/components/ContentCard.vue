@@ -35,7 +35,7 @@ function handleImageError() {
 <template>
   <RouterLink
     :to="{ name: 'item-detail', params: { id: item.id } }"
-    class="group flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/80 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-500/60 hover:shadow-lg hover:shadow-indigo-950/30"
+    class="group flex flex-col overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--panel-bg)] shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-500/60 hover:shadow-lg hover:shadow-indigo-950/30"
   >
     <div class="relative aspect-[2/3] w-full overflow-hidden bg-slate-800">
       <img

@@ -269,7 +269,7 @@ watch(
     <!-- Loaded Item Content -->
     <template v-else-if="item">
       <article
-        class="grid gap-8 rounded-2xl border border-slate-800 bg-slate-900/70 p-6 shadow-xl shadow-black/20 md:grid-cols-[260px_1fr] md:p-8"
+        class="grid gap-8 rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-6 shadow-xl shadow-black/20 md:grid-cols-[260px_1fr] md:p-8"
       >
         <!-- Cover Image -->
         <div
@@ -381,7 +381,7 @@ watch(
             <!-- Tracking Status Controls (Authenticated Users) -->
             <div
               v-if="authStore.isAuthenticated"
-              class="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/50 p-3.5"
+              class="space-y-2.5 rounded-xl border border-[var(--border-color)] bg-[var(--app-bg)] p-3.5"
               aria-labelledby="tracking-status-heading"
             >
               <div class="flex items-center justify-between gap-2">
@@ -461,7 +461,7 @@ watch(
       <div class="grid gap-8 lg:grid-cols-12">
         <!-- Review Submission Form (Authenticated) or Login Prompt -->
         <section
-          class="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 lg:col-span-5"
+          class="rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-6 lg:col-span-5"
           aria-labelledby="review-form-heading"
         >
           <template v-if="!authStore.isAuthenticated">
@@ -545,7 +545,7 @@ watch(
               <select
                 id="review-rating-select"
                 v-model.number="rating"
-                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--app-bg)] px-3 py-2 text-sm text-slate-200 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               >
                 <option :value="null" disabled>Choose a rating (1 - 10)</option>
                 <option v-for="score in RATING_SCALE" :key="score" :value="score">
@@ -574,7 +574,7 @@ watch(
                 rows="4"
                 :maxlength="MAX_REVIEW_LENGTH"
                 placeholder="Share your thoughts on pacing, writing, gameplay, or presentation..."
-                class="w-full resize-y rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                class="w-full resize-y rounded-xl border border-[var(--border-subtle)] bg-[var(--app-bg)] px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               />
             </div>
 
@@ -654,7 +654,7 @@ watch(
             <li
               v-for="review in item.reviews"
               :key="review.id"
-              class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 transition hover:border-slate-700"
+              class="rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-5 transition hover:border-slate-700"
             >
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5">

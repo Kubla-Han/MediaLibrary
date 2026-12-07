@@ -41,7 +41,7 @@ watch(searchQuery, () => {
 <template>
   <section class="space-y-8">
     <header
-      class="flex flex-col gap-4 rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950/50 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8"
+      class="flex flex-col gap-4 rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8"
     >
       <div class="space-y-2">
         <p class="text-xs font-semibold uppercase tracking-widest text-indigo-400">
@@ -124,7 +124,7 @@ watch(searchQuery, () => {
 
     <div
       v-else-if="itemStore.items.length === 0 && !itemStore.error"
-      class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 px-6 py-16 text-center"
+      class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--panel-soft-bg)] px-6 py-16 text-center"
     >
       <template v-if="searchQuery">
         <p class="text-base font-semibold text-slate-200">
@@ -166,7 +166,7 @@ watch(searchQuery, () => {
 
     <nav
       v-if="itemStore.meta && itemStore.meta.totalPages > 1"
-      class="flex items-center justify-between border-t border-slate-800 pt-6 text-sm text-slate-400"
+      class="flex items-center justify-between border-t border-[var(--border-color)] pt-6 text-sm text-slate-400"
       aria-label="Pagination"
     >
       <span>
@@ -177,7 +177,7 @@ watch(searchQuery, () => {
         <button
           type="button"
           :disabled="!itemStore.meta.hasPrevPage"
-          class="rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-1.5 font-medium text-slate-200 transition hover:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
+          class="rounded-lg border border-[var(--border-subtle)] bg-[var(--panel-bg)] px-3.5 py-1.5 font-medium text-slate-200 transition hover:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
           @click="loadPage(itemStore.meta.page - 1)"
         >
           Previous
@@ -185,7 +185,7 @@ watch(searchQuery, () => {
         <button
           type="button"
           :disabled="!itemStore.meta.hasNextPage"
-          class="rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-1.5 font-medium text-slate-200 transition hover:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
+          class="rounded-lg border border-[var(--border-subtle)] bg-[var(--panel-bg)] px-3.5 py-1.5 font-medium text-slate-200 transition hover:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
           @click="loadPage(itemStore.meta.page + 1)"
         >
           Next

@@ -157,7 +157,7 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
     </div>
 
     <template v-else>
-      <header class="flex flex-wrap items-end justify-between gap-4 border-b border-slate-800 pb-4">
+      <header class="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-color)] pb-4">
         <div class="space-y-1">
           <div class="flex items-center gap-2">
             <p class="text-xs font-semibold uppercase tracking-widest text-indigo-400">
@@ -211,7 +211,7 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
             <button
               type="button"
               :disabled="folderStore.saving"
-              class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-indigo-500/60 hover:text-white disabled:opacity-50"
+              class="rounded-xl border border-[var(--border-subtle)] bg-[var(--panel-bg)] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-indigo-500/60 hover:text-white disabled:opacity-50"
               @click="handleEditFolder"
             >
               Edit Folder
@@ -226,7 +226,7 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
             </button>
           </template>
           <div
-            class="inline-flex rounded-xl border border-slate-700 bg-slate-900 p-0.5"
+            class="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--panel-bg)] p-0.5"
             role="group"
             aria-label="Folder view layout"
           >
@@ -302,7 +302,7 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
 
       <div
         v-else-if="itemStore.items.length === 0 && !itemStore.error"
-        class="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-12 text-center text-sm text-slate-400"
+        class="rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--panel-soft-bg)] p-12 text-center text-sm text-slate-400"
       >
         <template v-if="searchQuery">
           No items in {{ currentFolder.name }} matching '{{ searchQuery }}' found.
@@ -323,7 +323,7 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
         />
       </div>
 
-      <ul v-else class="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
+      <ul v-else class="divide-y divide-[var(--border-color)] overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)]">
         <li
           v-for="item in itemStore.items"
           :key="item.id"
@@ -332,7 +332,7 @@ watch([() => currentFolder.value?.id, searchQuery], ([folderId]) => {
             :to="{ name: 'item-detail', params: { id: item.id } }"
             class="flex items-center gap-4 px-4 py-3 transition hover:bg-slate-800/60"
           >
-            <div class="h-16 w-11 shrink-0 overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
+            <div class="h-16 w-11 shrink-0 overflow-hidden rounded-lg border border-[var(--border-color)] bg-[var(--app-bg)]">
               <img
                 v-if="item.cover_image_url"
                 :src="item.cover_image_url"
