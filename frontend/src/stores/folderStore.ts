@@ -2,7 +2,7 @@ import axios from "axios";
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { apiClient } from "../api/client";
-import type { FolderSummary } from "../types/folder";
+import type { FolderCollaborator, FolderSummary } from "../types/folder";
 
 function extractFolderError(err: unknown): string {
   if (axios.isAxiosError(err)) {
@@ -119,6 +119,84 @@ export const useFolderStore = defineStore("folders", () => {
     }
   }
 
+  async function addCollaborator(
+    folderId: string,
+    username: string,
+  ): Promise<FolderCollaborator | null> {
+    saving.value = true;
+    error.value = null;
+
+    try {
+      const response = await apiClient.post<{ data: FolderCollaborator }>(
+        `/api/folders/${folderId}/collaborators`,
+        { username },
+      );
+      const added = response.data.data;
+      folders.value = folders.value.map((folder) =>
+        folder.id === folderId
+          ? {
+              ...folder,
+              collaborators: [...(folder.collaborators ?? []), added],
+            }
+          : folder,
+      );
+      return added;
+    } catch (err) {
+      error.value = extractFolderError(err);
+      return null;
+    } finally {
+      saving.value = false;
+    }
+  }
+
+  async function removeCollaborator(
+    folderId: string,
+    userId: string,
+  ): Promise<boolean> {
+    saving.value = true;
+    error.value = null;
+
+    try {
+      await apiClient.delete(`/api/folders/${folderId}/collaborators/${userId}`);
+      folders.value = folders.value.map((folder) =>
+        folder.id === folderId
+          ? {
+              ...folder,
+              collaborators: (folder.collaborators ?? []).filter(
+                (collab) => collab.user_id !== userId,
+              ),
+            }
+          : folder,
+      );
+      return true;
+    } catch (err) {
+      error.value = extractFolderError(err);
+      return false;
+    } finally {
+      saving.value = false;
+    }
+  }
+
+  async function reorderFolderItems(
+    folderId: string,
+    itemIds: string[],
+  ): Promise<boolean> {
+    saving.value = true;
+    error.value = null;
+
+    try {
+      await apiClient.put(`/api/folders/${folderId}/reorder`, {
+        item_ids: itemIds,
+      });
+      return true;
+    } catch (err) {
+      error.value = extractFolderError(err);
+      return false;
+    } finally {
+      saving.value = false;
+    }
+  }
+
   function findFolderBySlug(slug: string): FolderSummary | undefined {
     const normalized = slug.trim().toLowerCase();
     return folders.value.find((folder) => folder.slug === normalized);
@@ -139,6 +217,9 @@ export const useFolderStore = defineStore("folders", () => {
     createFolder,
     updateFolder,
     deleteFolder,
+    addCollaborator,
+    removeCollaborator,
+    reorderFolderItems,
     findFolderBySlug,
     clearError,
   };

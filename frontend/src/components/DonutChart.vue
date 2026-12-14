@@ -2,6 +2,7 @@
 import { computed } from "vue";
 
 export interface DonutChartSegment {
+  id?: string | number;
   label: string;
   value: number;
   colorClass: string;
@@ -30,6 +31,10 @@ const props = withDefaults(
     emptyMessage: "No data recorded yet.",
   },
 );
+
+const emit = defineEmits<{
+  select: [segment: DonutChartSegment];
+}>();
 
 const totalCount = computed(() =>
   props.data.reduce((sum, item) => sum + (item.value > 0 ? item.value : 0), 0),
@@ -60,7 +65,7 @@ const segments = computed<ComputedSegment[]>(() => {
 
 <template>
   <div
-    class="flex flex-col justify-between gap-5 rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-6"
+    class="flex flex-col justify-between gap-5 overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--panel-bg)] p-6"
   >
     <div class="space-y-1">
       <h3 class="text-base font-semibold text-white">{{ title }}</h3>
@@ -94,7 +99,7 @@ const segments = computed<ComputedSegment[]>(() => {
 
     <div
       v-else
-      class="flex flex-col items-center gap-6 sm:flex-row sm:items-center"
+      class="flex min-w-0 flex-col items-center gap-6 sm:flex-row sm:items-center"
     >
       <!-- SVG Doughnut -->
       <div class="relative h-40 w-40 shrink-0">
@@ -114,7 +119,7 @@ const segments = computed<ComputedSegment[]>(() => {
           />
           <circle
             v-for="seg in segments"
-            :key="seg.label"
+            :key="seg.id ?? seg.label"
             :cx="CIRCLE_CENTER"
             :cy="CIRCLE_CENTER"
             :r="CIRCLE_RADIUS"
@@ -139,35 +144,41 @@ const segments = computed<ComputedSegment[]>(() => {
         </div>
       </div>
 
-      <!-- Legend -->
-      <ul class="w-full flex-1 space-y-2 text-xs">
+      <!-- Clickable Legend -->
+      <ul class="min-w-0 w-full flex-1 space-y-2 text-xs">
         <li
           v-for="seg in segments"
-          :key="seg.label"
-          class="flex items-center justify-between gap-3 rounded-lg bg-[var(--app-bg)] px-3 py-1.5"
+          :key="seg.id ?? seg.label"
+          class="min-w-0 w-full"
         >
-          <div class="flex min-w-0 items-center gap-2">
-            <svg viewBox="0 0 12 12" class="h-3 w-3 shrink-0" aria-hidden="true">
-              <circle
-                cx="6"
-                cy="6"
-                r="4"
-                fill="none"
-                stroke-width="3.5"
-                :class="seg.colorClass"
-              />
-            </svg>
-            <span class="truncate font-medium text-slate-200">
-              {{ seg.label }}
+          <button
+            type="button"
+            class="flex min-w-0 w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-transparent bg-[var(--app-bg)] px-3 py-1.5 text-left transition hover:border-indigo-500/50 hover:bg-[var(--border-color)]/40"
+            @click="emit('select', seg)"
+          >
+            <span class="flex min-w-0 flex-1 items-center gap-2">
+              <svg viewBox="0 0 12 12" class="h-3 w-3 shrink-0" aria-hidden="true">
+                <circle
+                  cx="6"
+                  cy="6"
+                  r="4"
+                  fill="none"
+                  stroke-width="3.5"
+                  :class="seg.colorClass"
+                />
+              </svg>
+              <span class="truncate font-medium text-slate-200">
+                {{ seg.label }}
+              </span>
             </span>
-          </div>
 
-          <span class="shrink-0 font-semibold text-slate-300">
-            {{ seg.value }}
-            <span class="font-normal text-slate-500">
-              ({{ Math.round(seg.percent) }}%)
+            <span class="shrink-0 font-semibold text-slate-300">
+              {{ seg.value }}
+              <span class="font-normal text-slate-500">
+                ({{ Math.round(seg.percent) }}%)
+              </span>
             </span>
-          </span>
+          </button>
         </li>
       </ul>
     </div>

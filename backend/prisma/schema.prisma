@@ -56,10 +56,13 @@ model User {
   updated_at         DateTime          @updatedAt
 
   folders                Folder[]
+  collaboratingFolders   FolderCollaborator[]
   reviews                Review[]
   tierLists              TierList[]
   itemStatuses           ItemStatus[]
   activities             Activity[]
+  activityLikes          ActivityLike[]
+  activityComments       ActivityComment[]
   sentFriendRequests     Friendship[] @relation("SentFriendRequests")
   receivedFriendRequests Friendship[] @relation("ReceivedFriendRequests")
 
@@ -75,14 +78,29 @@ model Folder {
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
-  user      User       @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  items     Item[]
-  tierLists TierList[]
+  user          User                 @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  items         Item[]
+  tierLists     TierList[]
+  collaborators FolderCollaborator[]
 
   @@unique([user_id, slug])
   @@index([slug])
   @@index([is_public, created_at(sort: Desc)])
   @@map("folders")
+}
+
+model FolderCollaborator {
+  id         String   @id @default(uuid()) @db.Uuid
+  folder_id  String   @db.Uuid
+  user_id    String   @db.Uuid
+  created_at DateTime @default(now())
+
+  folder Folder @relation(fields: [folder_id], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([folder_id, user_id])
+  @@index([user_id])
+  @@map("folder_collaborators")
 }
 
 model Item {
@@ -91,6 +109,7 @@ model Item {
   description     String?   @db.Text
   release_date    DateTime? @db.Date
   cover_image_url String?   @db.VarChar(2048)
+  position        Int       @default(0)
   folder_id       String    @db.Uuid
   created_at      DateTime  @default(now())
   updated_at      DateTime  @updatedAt
@@ -101,6 +120,7 @@ model Item {
   itemStatuses ItemStatus[]
   activities   Activity[]
 
+  @@index([folder_id, position])
   @@index([folder_id, title])
   @@index([title])
   @@map("items")
@@ -200,11 +220,42 @@ model Activity {
   tier_list_id String?            @db.Uuid
   created_at   DateTime           @default(now())
 
-  user     User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  item     Item?     @relation(fields: [item_id], references: [id], onDelete: Cascade)
-  tierList TierList? @relation(fields: [tier_list_id], references: [id], onDelete: Cascade)
+  user     User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  item     Item?             @relation(fields: [item_id], references: [id], onDelete: Cascade)
+  tierList TierList?         @relation(fields: [tier_list_id], references: [id], onDelete: Cascade)
+  likes    ActivityLike[]
+  comments ActivityComment[]
 
   @@index([user_id, created_at(sort: Desc)])
   @@index([created_at(sort: Desc)])
   @@map("activities")
+}
+
+model ActivityLike {
+  id          String   @id @default(uuid()) @db.Uuid
+  activity_id String   @db.Uuid
+  user_id     String   @db.Uuid
+  created_at  DateTime @default(now())
+
+  activity Activity @relation(fields: [activity_id], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([activity_id, user_id])
+  @@index([user_id])
+  @@map("activity_likes")
+}
+
+model ActivityComment {
+  id          String   @id @default(uuid()) @db.Uuid
+  activity_id String   @db.Uuid
+  user_id     String   @db.Uuid
+  text        String   @db.VarChar(1000)
+  created_at  DateTime @default(now())
+
+  activity Activity @relation(fields: [activity_id], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([activity_id, created_at(sort: Asc)])
+  @@index([user_id])
+  @@map("activity_comments")
 }

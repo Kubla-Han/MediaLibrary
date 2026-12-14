@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { trackingStatusEnumSchema } from "./status.schema";
 
 export const COLOR_THEMES = ["indigo", "emerald", "amber", "rose"] as const;
 export const BG_THEMES = [
@@ -35,6 +36,21 @@ export const userUsernameParamSchema = z.object({
     .min(1, "Username is required")
     .max(50, "Username cannot exceed 50 characters"),
 });
+
+export const getUserItemsQuerySchema = z
+  .object({
+    status: trackingStatusEnumSchema.optional(),
+    rating: z.coerce
+      .number()
+      .int("Rating must be an integer")
+      .min(1, "Rating must be at least 1")
+      .max(10, "Rating cannot exceed 10")
+      .optional(),
+  })
+  .refine(
+    (val) => val.status !== undefined || val.rating !== undefined,
+    "At least one of 'status' or 'rating' query parameter is required",
+  );
 
 export const updateThemeBodySchema = z.object({
   theme: z
@@ -82,5 +98,6 @@ export const updateSettingsBodySchema = z.object({
 });
 
 export type UserUsernameParam = z.infer<typeof userUsernameParamSchema>;
+export type GetUserItemsQuery = z.infer<typeof getUserItemsQuerySchema>;
 export type UpdateThemeBody = z.infer<typeof updateThemeBodySchema>;
 export type UpdateSettingsBody = z.infer<typeof updateSettingsBodySchema>;

@@ -10,9 +10,17 @@ import { errorMiddleware } from "../middlewares/error.middleware";
 import { validate } from "../middlewares/validate";
 import { loginBodySchema, registerBodySchema } from "../schemas/auth.schema";
 import {
+  activityIdParamSchema,
+  commentIdParamSchema,
+  createActivityCommentBodySchema,
+} from "../schemas/feed.schema";
+import {
+  addCollaboratorBodySchema,
   createFolderBodySchema,
+  folderCollaboratorParamsSchema,
   folderIdParamSchema,
   folderSlugParamSchema,
+  reorderFolderItemsBodySchema,
   slugifyFolderName,
   updateFolderBodySchema,
 } from "../schemas/folder.schema";
@@ -37,6 +45,7 @@ import {
   updateTierListTitleBodySchema,
 } from "../schemas/tierlist.schema";
 import {
+  getUserItemsQuerySchema,
   updateSettingsBodySchema,
   updateThemeBodySchema,
   userUsernameParamSchema,
@@ -1058,5 +1067,257 @@ describe("Global search schema & route validation", () => {
       authorization: "Bearer bad-token",
     });
     assert.equal(badItemsToken.statusCode, 401);
+  });
+});
+
+describe("Collaborative folders & item reorder validation", () => {
+  it("validates collaborator and reorder schemas and rejects duplicates", () => {
+    const collab = addCollaboratorBodySchema.parse({ username: "  bob  " });
+    assert.equal(collab.username, "bob");
+    assert.equal(
+      addCollaboratorBodySchema.safeParse({ username: "   " }).success,
+      false,
+    );
+
+    const ids = folderCollaboratorParamsSchema.parse({
+      id: "550e8400-e29b-41d4-a716-446655440000",
+      userId: "550e8400-e29b-41d4-a716-446655440001",
+    });
+    assert.equal(ids.id, "550e8400-e29b-41d4-a716-446655440000");
+
+    const validReorder = reorderFolderItemsBodySchema.parse({
+      item_ids: [
+        "550e8400-e29b-41d4-a716-446655440000",
+        "550e8400-e29b-41d4-a716-446655440001",
+      ],
+    });
+    assert.equal(validReorder.item_ids.length, 2);
+
+    assert.equal(
+      reorderFolderItemsBodySchema.safeParse({ item_ids: [] }).success,
+      false,
+    );
+    assert.equal(
+      reorderFolderItemsBodySchema.safeParse({
+        item_ids: [
+          "550e8400-e29b-41d4-a716-446655440000",
+          "550e8400-e29b-41d4-a716-446655440000",
+        ],
+      }).success,
+      false,
+    );
+  });
+
+  it("enforces requireAuth and param validation on collaborator, reorder, and item creation routes", async () => {
+    process.env["DATABASE_URL"] ??=
+      "postgresql://postgres:postgres@localhost:5432/digital_bookshelf?schema=public";
+    process.env["JWT_SECRET"] = "test-jwt-secret";
+    const { createApp } = await import("../app");
+    const fullApp = createApp();
+
+    const folderId = "550e8400-e29b-41d4-a716-446655440000";
+    const userId = "550e8400-e29b-41d4-a716-446655440001";
+    const token = generateToken({ id: userId, username: "alice" });
+
+    assert.equal(
+      (
+        await dispatchRequest(
+          fullApp,
+          "POST",
+          `/api/folders/${folderId}/collaborators`,
+        )
+      ).statusCode,
+      401,
+    );
+
+    assert.equal(
+      (
+        await dispatchRequest(
+          fullApp,
+          "DELETE",
+          `/api/folders/${folderId}/collaborators/${userId}`,
+        )
+      ).statusCode,
+      401,
+    );
+
+    assert.equal(
+      (
+        await dispatchRequest(
+          fullApp,
+          "PUT",
+          `/api/folders/${folderId}/reorder`,
+        )
+      ).statusCode,
+      401,
+    );
+
+    assert.equal(
+      (await dispatchRequest(fullApp, "POST", "/api/items")).statusCode,
+      401,
+    );
+
+    assert.equal(
+      (
+        await dispatchRequest(
+          fullApp,
+          "DELETE",
+          `/api/folders/${folderId}/collaborators/not-a-uuid`,
+          { authorization: `Bearer ${token}` },
+        )
+      ).statusCode,
+      400,
+    );
+
+    assert.equal(
+      (
+        await dispatchRequest(
+          fullApp,
+          "PUT",
+          "/api/folders/not-a-uuid/reorder",
+          { authorization: `Bearer ${token}` },
+        )
+      ).statusCode,
+      400,
+    );
+  });
+});
+
+describe("Feed likes & comments schemas and route guards", () => {
+  it("validates feed interaction schemas", () => {
+    const activityParam = activityIdParamSchema.parse({
+      activityId: "550e8400-e29b-41d4-a716-446655440000",
+    });
+    assert.equal(
+      activityParam.activityId,
+      "550e8400-e29b-41d4-a716-446655440000",
+    );
+    assert.equal(
+      commentIdParamSchema.safeParse({ commentId: "not-a-uuid" }).success,
+      false,
+    );
+
+    const parsedComment = createActivityCommentBodySchema.parse({
+      text: "  Great pick!  ",
+    });
+    assert.equal(parsedComment.text, "Great pick!");
+    assert.equal(
+      createActivityCommentBodySchema.safeParse({ text: "   " }).success,
+      false,
+    );
+    assert.equal(
+      createActivityCommentBodySchema.safeParse({ text: "a".repeat(1001) })
+        .success,
+      false,
+    );
+  });
+
+  it("enforces requireAuth and UUID validation on feed like and comment endpoints", async () => {
+    process.env["DATABASE_URL"] ??=
+      "postgresql://postgres:postgres@localhost:5432/digital_bookshelf?schema=public";
+    process.env["JWT_SECRET"] = "test-jwt-secret";
+    const { createApp } = await import("../app");
+    const fullApp = createApp();
+
+    const validId = "550e8400-e29b-41d4-a716-446655440000";
+    const token = generateToken({ id: validId, username: "alice" });
+
+    assert.equal(
+      (await dispatchRequest(fullApp, "POST", `/api/feed/${validId}/like`))
+        .statusCode,
+      401,
+    );
+    assert.equal(
+      (await dispatchRequest(fullApp, "POST", `/api/feed/${validId}/comments`))
+        .statusCode,
+      401,
+    );
+    assert.equal(
+      (await dispatchRequest(fullApp, "DELETE", `/api/feed/comments/${validId}`))
+        .statusCode,
+      401,
+    );
+
+    assert.equal(
+      (
+        await dispatchRequest(fullApp, "POST", "/api/feed/not-a-uuid/like", {
+          authorization: `Bearer ${token}`,
+        })
+      ).statusCode,
+      400,
+    );
+    assert.equal(
+      (
+        await dispatchRequest(
+          fullApp,
+          "DELETE",
+          "/api/feed/comments/not-a-uuid",
+          { authorization: `Bearer ${token}` },
+        )
+      ).statusCode,
+      400,
+    );
+  });
+});
+
+describe("Profile items drill-down schema & route validation", () => {
+  it("validates getUserItemsQuerySchema requiring status or rating", () => {
+    assert.equal(
+      getUserItemsQuerySchema.parse({ status: "COMPLETED" }).status,
+      "COMPLETED",
+    );
+    assert.equal(
+      getUserItemsQuerySchema.parse({ rating: "10" }).rating,
+      10,
+    );
+
+    assert.equal(getUserItemsQuerySchema.safeParse({}).success, false);
+    assert.equal(
+      getUserItemsQuerySchema.safeParse({ rating: "11" }).success,
+      false,
+    );
+    assert.equal(
+      getUserItemsQuerySchema.safeParse({ rating: "0" }).success,
+      false,
+    );
+    assert.equal(
+      getUserItemsQuerySchema.safeParse({ status: "WATCHING" }).success,
+      false,
+    );
+  });
+
+  it("validates query params and optionalAuth on GET /api/users/:username/items", async () => {
+    process.env["DATABASE_URL"] ??=
+      "postgresql://postgres:postgres@localhost:5432/digital_bookshelf?schema=public";
+    process.env["JWT_SECRET"] = "test-jwt-secret";
+    const { createApp } = await import("../app");
+    const fullApp = createApp();
+
+    assert.equal(
+      (await dispatchRequest(fullApp, "GET", "/api/users/alice/items"))
+        .statusCode,
+      400,
+    );
+    assert.equal(
+      (
+        await dispatchRequest(
+          fullApp,
+          "GET",
+          "/api/users/alice/items?rating=99",
+        )
+      ).statusCode,
+      400,
+    );
+    assert.equal(
+      (
+        await dispatchRequest(
+          fullApp,
+          "GET",
+          "/api/users/alice/items?status=COMPLETED",
+          { authorization: "Bearer bad-token" },
+        )
+      ).statusCode,
+      401,
+    );
   });
 });

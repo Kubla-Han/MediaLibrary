@@ -10,6 +10,7 @@ import {
 import { getValidated } from "../middlewares/validate";
 import { prisma } from "../prisma/client";
 import type {
+  GetUserItemsQuery,
   UpdateSettingsBody,
   UpdateThemeBody,
   UserUsernameParam,
@@ -232,5 +233,110 @@ export async function getUserProfileHandler(
         rating_distribution: ratingDistribution,
       },
     },
+  });
+}
+
+/**
+ * Handles GET /api/users/:username/items, returning items matching a user's tracking
+ * status or review rating while enforcing profile and folder visibility rules.
+ */
+export async function getUserItemsHandler(
+  _req: Request,
+  res: Response,
+): Promise<void> {
+  const { params, query } = getValidated<
+    unknown,
+    GetUserItemsQuery,
+    UserUsernameParam
+  >(res);
+  const viewer = getOptionalAuthenticatedUser(res);
+
+  const user = await prisma.user.findUnique({
+    where: { username: params.username },
+    select: {
+      id: true,
+      profile_visibility: true,
+    },
+  });
+
+  if (!user) {
+    throw new AppError(404, "User not found.", "USER_NOT_FOUND");
+  }
+
+  await assertCanViewProfile(user.id, user.profile_visibility, viewer?.id);
+
+  const folderVisibilityWhere =
+    viewer?.id === user.id
+      ? undefined
+      : viewer
+        ? {
+            OR: [
+              { is_public: true },
+              { user_id: viewer.id },
+              { collaborators: { some: { user_id: viewer.id } } },
+            ],
+          }
+        : { is_public: true };
+
+  if (query.status !== undefined) {
+    const statusRows = await prisma.itemStatus.findMany({
+      where: {
+        user_id: user.id,
+        status: query.status,
+        ...(folderVisibilityWhere
+          ? { item: { folder: folderVisibilityWhere } }
+          : {}),
+      },
+      orderBy: [{ updated_at: "desc" }, { id: "asc" }],
+      select: {
+        status: true,
+        item: {
+          select: {
+            id: true,
+            title: true,
+            cover_image_url: true,
+            folder: {
+              select: { id: true, name: true, slug: true },
+            },
+          },
+        },
+      },
+    });
+
+    res.status(200).json({ data: statusRows });
+    return;
+  }
+
+  const reviewRows = await prisma.review.findMany({
+    where: {
+      user_id: user.id,
+      rating: query.rating,
+      ...(folderVisibilityWhere
+        ? { item: { folder: folderVisibilityWhere } }
+        : {}),
+    },
+    orderBy: [{ updated_at: "desc" }, { id: "asc" }],
+    select: {
+      rating: true,
+      text: true,
+      item: {
+        select: {
+          id: true,
+          title: true,
+          cover_image_url: true,
+          folder: {
+            select: { id: true, name: true, slug: true },
+          },
+        },
+      },
+    },
+  });
+
+  res.status(200).json({
+    data: reviewRows.map((row) => ({
+      rating: row.rating,
+      review_text: row.text,
+      item: row.item,
+    })),
   });
 }

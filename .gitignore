@@ -1,7 +1,12 @@
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
 .env.local
 *.log
+uploads/
 backend/uploads/
 frontend/node_modules/.tmp/

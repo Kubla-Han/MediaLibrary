@@ -9,6 +9,7 @@ const ROOT_DIR = path.resolve(__dirname);
 const WATCH_DIRS = ["frontend", "backend"];
 const DEBOUNCE_MS = Number(process.env.GIT_SYNC_DEBOUNCE_MS ?? 20_000);
 const COMMIT_MESSAGE = "Auto-commit: update files";
+const MAX_GIT_BUFFER_BYTES = 10 * 1024 * 1024;
 
 const IGNORED_SEGMENTS = new Set([
   "node_modules",
@@ -45,7 +46,49 @@ async function runGit(args) {
   return execFileAsync("git", args, {
     cwd: ROOT_DIR,
     windowsHide: true,
+    maxBuffer: MAX_GIT_BUFFER_BYTES,
   });
+}
+
+async function hasStagedChanges() {
+  try {
+    await runGit(["diff", "--cached", "--quiet"]);
+    return false;
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === 1) {
+      return true;
+    }
+    throw error;
+  }
+}
+
+async function getUpstreamBranch() {
+  try {
+    const { stdout } = await runGit([
+      "rev-parse",
+      "--abbrev-ref",
+      "--symbolic-full-name",
+      "@{u}",
+    ]);
+    return stdout.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+async function getCurrentBranch() {
+  const { stdout } = await runGit(["branch", "--show-current"]);
+  return stdout.trim() || "main";
+}
+
+async function hasUnpushedCommits(upstream) {
+  if (!upstream) return true;
+  const { stdout } = await runGit([
+    "rev-list",
+    "--count",
+    `${upstream}..HEAD`,
+  ]);
+  return Number(stdout.trim()) > 0;
 }
 
 async function syncChanges() {
@@ -57,24 +100,45 @@ async function syncChanges() {
   isSyncing = true;
   try {
     const { stdout: statusOut } = await runGit(["status", "--porcelain"]);
-    if (!statusOut.trim()) {
-      console.log(`[${timestamp()}] No uncommitted changes detected. Skipping.`);
+    if (statusOut.trim()) {
+      console.log(`[${timestamp()}] Staging changes...`);
+      await runGit(["add", "."]);
+
+      if (await hasStagedChanges()) {
+        console.log(`[${timestamp()}] Creating commit...`);
+        await runGit(["commit", "-m", COMMIT_MESSAGE]);
+      } else {
+        console.log(`[${timestamp()}] Nothing new to commit after staging.`);
+      }
+    }
+
+    const upstream = await getUpstreamBranch();
+    if (!(await hasUnpushedCommits(upstream))) {
+      console.log(`[${timestamp()}] Branch is already up to date with remote.`);
       return;
     }
 
-    console.log(`[${timestamp()}] Staging changes...`);
-    await runGit(["add", "."]);
-
-    console.log(`[${timestamp()}] Creating commit...`);
-    await runGit(["commit", "-m", COMMIT_MESSAGE]);
-
     console.log(`[${timestamp()}] Pushing to remote...`);
-    await runGit(["push"]);
+    if (upstream) {
+      await runGit(["push"]);
+    } else {
+      const branch = await getCurrentBranch();
+      console.log(
+        `[${timestamp()}] Setting upstream and pushing '${branch}' to origin...`,
+      );
+      await runGit(["push", "-u", "origin", branch]);
+    }
 
     console.log(`[${timestamp()}] Git sync complete.`);
   } catch (error) {
+    const stderr =
+      error && typeof error === "object" && "stderr" in error && error.stderr
+        ? String(error.stderr).trim()
+        : "";
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`[${timestamp()}] Git sync error: ${message}`);
+    console.error(
+      `[${timestamp()}] Git sync error: ${stderr || message}`,
+    );
   } finally {
     isSyncing = false;
     if (pendingAfterSync) {

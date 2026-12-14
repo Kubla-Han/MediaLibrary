@@ -8,6 +8,7 @@ export type ActivityActionType =
 export interface FeedUserRef {
   id: string;
   username: string;
+  avatar_url?: string | null;
 }
 
 export interface FeedFolderRef {
@@ -35,6 +36,13 @@ export interface FeedReviewSummary {
   text: string | null;
 }
 
+export interface FeedComment {
+  id: string;
+  text: string;
+  created_at: string;
+  user: FeedUserRef;
+}
+
 export interface FeedActivity {
   id: string;
   user_id: string;
@@ -47,4 +55,7 @@ export interface FeedActivity {
   tierList: FeedTierListRef | null;
   review: FeedReviewSummary | null;
   item_status: TrackingStatusValue | null;
+  like_count: number;
+  liked_by_me: boolean;
+  comments: FeedComment[];
 }

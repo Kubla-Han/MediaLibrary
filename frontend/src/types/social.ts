@@ -39,3 +39,21 @@ export interface PendingFriendRequest {
   created_at: string;
   requester: FriendSummary;
 }
+
+export interface UserProfileDrilldownItemRef {
+  id: string;
+  title: string;
+  cover_image_url: string | null;
+  folder: {
+    id: string;
+    name: string;
+    slug: string;
+  };
+}
+
+export interface UserProfileDrilldownEntry {
+  status?: TrackingStatusValue;
+  rating?: number;
+  review_text?: string | null;
+  item: UserProfileDrilldownItemRef;
+}

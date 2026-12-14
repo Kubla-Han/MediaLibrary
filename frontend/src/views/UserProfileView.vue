@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import axios from "axios";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import { apiClient } from "../api/client";
 import DonutChart, {
@@ -9,14 +9,17 @@ import DonutChart, {
 import { useAuthStore } from "../stores/authStore";
 import { useFriendStore } from "../stores/friendStore";
 import type { TrackingStatusValue } from "../types/media";
-import type { UserProfile } from "../types/social";
+import type {
+  UserProfile,
+  UserProfileDrilldownEntry,
+} from "../types/social";
 
 const STATUS_CHART_META: Record<
   TrackingStatusValue,
   { label: string; colorClass: string }
 > = {
   PLAN_TO_WATCH: {
-    label: "Plan to Watch/Play",
+    label: "Planned",
     colorClass: "stroke-sky-400",
   },
   IN_PROGRESS: {
@@ -61,6 +64,14 @@ const isPrivacyLocked = ref(false);
 const avatarFailed = ref(false);
 const actionError = ref<string | null>(null);
 const requestOverrideStatus = ref<"pending" | "accepted" | null>(null);
+
+// Drill-down modal state
+const drilldownOpen = ref(false);
+const drilldownTitle = ref("");
+const drilldownMode = ref<"status" | "rating">("status");
+const drilldownLoading = ref(false);
+const drilldownError = ref<string | null>(null);
+const drilldownItems = ref<UserProfileDrilldownEntry[]>([]);
 
 const resolvedAvatarUrl = computed(() => {
   const raw = profile.value?.avatar_url;
@@ -107,6 +118,7 @@ const statusChartData = computed<DonutChartSegment[]>(() => {
     ["COMPLETED", "IN_PROGRESS", "PLAN_TO_WATCH", "DROPPED"] as const
   )
     .map((status) => ({
+      id: status,
       label: STATUS_CHART_META[status].label,
       value: countsByStatus.get(status) ?? 0,
       colorClass: STATUS_CHART_META[status].colorClass,
@@ -120,6 +132,7 @@ const ratingChartData = computed<DonutChartSegment[]>(() => {
     .filter((entry) => entry.count > 0)
     .sort((a, b) => b.rating - a.rating)
     .map((entry) => ({
+      id: entry.rating,
       label: `${entry.rating} / 10`,
       value: entry.count,
       colorClass: RATING_STROKE_CLASSES[entry.rating] ?? "stroke-indigo-400",
@@ -220,6 +233,84 @@ async function handleAcceptIncoming(): Promise<void> {
   }
 }
 
+function closeDrilldownModal(): void {
+  drilldownOpen.value = false;
+}
+
+function handleDrilldownKeydown(event: KeyboardEvent): void {
+  if (event.key === "Escape" && drilldownOpen.value) {
+    closeDrilldownModal();
+  }
+}
+
+watch(
+  drilldownOpen,
+  (isOpen) => {
+    if (typeof window === "undefined") return;
+    if (isOpen) {
+      window.addEventListener("keydown", handleDrilldownKeydown);
+    } else {
+      window.removeEventListener("keydown", handleDrilldownKeydown);
+    }
+  },
+);
+
+onBeforeUnmount(() => {
+  if (typeof window !== "undefined") {
+    window.removeEventListener("keydown", handleDrilldownKeydown);
+  }
+});
+
+async function openDrilldown(
+  mode: "status" | "rating",
+  label: string,
+  params: { status?: TrackingStatusValue; rating?: number },
+): Promise<void> {
+  if (!profile.value) return;
+  drilldownMode.value = mode;
+  drilldownTitle.value = label;
+  drilldownLoading.value = true;
+  drilldownError.value = null;
+  drilldownItems.value = [];
+  drilldownOpen.value = true;
+
+  try {
+    const response = await apiClient.get<{ data: UserProfileDrilldownEntry[] }>(
+      `/api/users/${encodeURIComponent(profile.value.username)}/items`,
+      { params },
+    );
+    drilldownItems.value = response.data.data;
+  } catch (err) {
+    if (axios.isAxiosError(err)) {
+      const apiMsg = (
+        err.response?.data as { error?: { message?: string } } | undefined
+      )?.error?.message;
+      drilldownError.value =
+        apiMsg ?? err.message ?? "Failed to load matching items.";
+    } else if (err instanceof Error) {
+      drilldownError.value = err.message;
+    } else {
+      drilldownError.value = "Failed to load matching items.";
+    }
+  } finally {
+    drilldownLoading.value = false;
+  }
+}
+
+function handleSelectStatusSegment(segment: DonutChartSegment): void {
+  if (typeof segment.id !== "string") return;
+  void openDrilldown("status", segment.label, {
+    status: segment.id as TrackingStatusValue,
+  });
+}
+
+function handleSelectRatingSegment(segment: DonutChartSegment): void {
+  if (typeof segment.id !== "number") return;
+  void openDrilldown("rating", segment.label, {
+    rating: segment.id,
+  });
+}
+
 onMounted(() => {
   void fetchProfile(props.username);
 });
@@ -228,6 +319,7 @@ watch(
   () => props.username,
   (newUsername, oldUsername) => {
     if (newUsername !== oldUsername) {
+      drilldownOpen.value = false;
       void fetchProfile(newUsername);
     }
   },
@@ -478,21 +570,150 @@ watch(
         <div class="grid gap-6 md:grid-cols-2">
           <DonutChart
             title="Item Tracking Breakdown"
-            subtitle="Distribution across your watchlist and progress statuses"
+            subtitle="Click a status pill to view matching items"
             total-label="Tracked"
             empty-message="No tracked items yet."
             :data="statusChartData"
+            @select="handleSelectStatusSegment"
           />
 
           <DonutChart
             title="Rating Distribution"
-            subtitle="Breakdown of review scores given (1 to 10)"
+            subtitle="Click a score pill to inspect rated items"
             total-label="Reviews"
             empty-message="No reviews submitted yet."
             :data="ratingChartData"
+            @select="handleSelectRatingSegment"
           />
         </div>
       </section>
+
+      <!-- Stat Drill-Down Modal -->
+      <Teleport to="body">
+        <div
+          v-if="drilldownOpen"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="drilldown-modal-title"
+          @click.self="closeDrilldownModal"
+        >
+          <div
+            class="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--panel-bg)] shadow-2xl"
+          >
+            <div
+              class="flex items-start justify-between gap-4 border-b border-[var(--border-color)] px-6 py-4"
+            >
+              <div>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-indigo-400">
+                  {{
+                    drilldownMode === "status"
+                      ? "Tracking Status"
+                      : "Review Score"
+                  }}
+                </p>
+                <h3
+                  id="drilldown-modal-title"
+                  class="mt-0.5 text-lg font-bold text-white"
+                >
+                  {{ drilldownTitle }}
+                  <span
+                    v-if="!drilldownLoading && !drilldownError"
+                    class="ml-1 text-sm font-normal text-slate-400"
+                  >
+                    ({{ drilldownItems.length }})
+                  </span>
+                </h3>
+              </div>
+              <button
+                type="button"
+                class="rounded-lg p-1 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+                aria-label="Close modal"
+                @click="closeDrilldownModal"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4">
+              <div
+                v-if="drilldownLoading"
+                class="flex flex-col items-center justify-center gap-3 py-12 text-xs text-slate-400"
+              >
+                <span
+                  class="h-6 w-6 animate-spin rounded-full border-2 border-indigo-400/30 border-t-indigo-400"
+                />
+                <span>Loading items...</span>
+              </div>
+
+              <div
+                v-else-if="drilldownError"
+                class="rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 text-xs text-rose-200"
+                role="alert"
+              >
+                {{ drilldownError }}
+              </div>
+
+              <div
+                v-else-if="drilldownItems.length === 0"
+                class="rounded-xl border border-dashed border-[var(--border-color)] bg-[var(--app-bg)] px-4 py-10 text-center text-xs text-slate-400"
+              >
+                No accessible items found for {{ drilldownTitle }}.
+              </div>
+
+              <ul v-else class="space-y-2.5">
+                <li
+                  v-for="entry in drilldownItems"
+                  :key="entry.item.id"
+                >
+                  <RouterLink
+                    :to="{ name: 'item-detail', params: { id: entry.item.id } }"
+                    class="flex items-start gap-3.5 rounded-xl border border-[var(--border-color)] bg-[var(--app-bg)] p-3 transition hover:border-indigo-500/60"
+                    @click="closeDrilldownModal"
+                  >
+                    <div
+                      class="h-14 w-10 shrink-0 overflow-hidden rounded-lg border border-[var(--border-color)] bg-[var(--panel-bg)]"
+                    >
+                      <img
+                        v-if="entry.item.cover_image_url"
+                        :src="entry.item.cover_image_url"
+                        :alt="entry.item.title"
+                        loading="lazy"
+                        class="h-full w-full object-cover"
+                      />
+                      <div
+                        v-else
+                        class="flex h-full w-full items-center justify-center text-[10px] font-medium text-slate-500"
+                      >
+                        N/A
+                      </div>
+                    </div>
+
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <p class="truncate text-sm font-semibold text-white">
+                        {{ entry.item.title }}
+                      </p>
+                      <p class="text-xs text-slate-400">
+                        {{ entry.item.folder.name }}
+                      </p>
+                      <p
+                        v-if="drilldownMode === 'rating' && entry.review_text"
+                        class="line-clamp-2 border-l-2 border-[var(--border-subtle)] pl-2 text-xs italic text-slate-300"
+                      >
+                        "{{ entry.review_text }}"
+                      </p>
+                    </div>
+
+                    <span class="shrink-0 self-center text-xs font-medium text-indigo-300">
+                      View &rarr;
+                    </span>
+                  </RouterLink>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </Teleport>
     </template>
   </section>
 </template>

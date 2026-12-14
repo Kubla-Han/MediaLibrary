@@ -20,7 +20,13 @@ export async function globalSearchHandler(
   const q = query.q;
 
   const folderAccessFilter = viewer
-    ? { OR: [{ is_public: true }, { user_id: viewer.id }] }
+    ? {
+        OR: [
+          { is_public: true },
+          { user_id: viewer.id },
+          { collaborators: { some: { user_id: viewer.id } } },
+        ],
+      }
     : { is_public: true };
 
   const userVisibilityFilter = viewer

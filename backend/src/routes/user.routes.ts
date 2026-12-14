@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   getMyProfileHandler,
+  getUserItemsHandler,
   getUserProfileHandler,
   updateMySettingsHandler,
   updateMyThemeHandler,
@@ -8,6 +9,7 @@ import {
 import { optionalAuth, requireAuth } from "../middlewares/auth.middleware";
 import { validate } from "../middlewares/validate";
 import {
+  getUserItemsQuerySchema,
   updateSettingsBodySchema,
   updateThemeBodySchema,
   userUsernameParamSchema,
@@ -29,6 +31,16 @@ userRouter.put(
   requireAuth,
   validate({ body: updateSettingsBodySchema }),
   updateMySettingsHandler,
+);
+
+userRouter.get(
+  "/:username/items",
+  optionalAuth,
+  validate({
+    params: userUsernameParamSchema,
+    query: getUserItemsQuerySchema,
+  }),
+  getUserItemsHandler,
 );
 
 userRouter.get(

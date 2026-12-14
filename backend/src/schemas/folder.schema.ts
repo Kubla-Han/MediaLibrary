@@ -60,7 +60,37 @@ export const folderSlugParamSchema = z.object({
     .max(100, "Folder slug cannot exceed 100 characters"),
 });
 
+export const addCollaboratorBodySchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(1, "Username is required")
+    .max(50, "Username cannot exceed 50 characters"),
+});
+
+export const folderCollaboratorParamsSchema = z.object({
+  id: z.uuid("Invalid folder ID UUID"),
+  userId: z.uuid("Invalid user ID UUID"),
+});
+
+export const reorderFolderItemsBodySchema = z.object({
+  item_ids: z
+    .array(z.uuid("Invalid item ID UUID"))
+    .min(1, "At least one item ID is required")
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      "Duplicate item IDs are not allowed",
+    ),
+});
+
 export type CreateFolderBody = z.infer<typeof createFolderBodySchema>;
 export type UpdateFolderBody = z.infer<typeof updateFolderBodySchema>;
 export type FolderIdParam = z.infer<typeof folderIdParamSchema>;
 export type FolderSlugParam = z.infer<typeof folderSlugParamSchema>;
+export type AddCollaboratorBody = z.infer<typeof addCollaboratorBodySchema>;
+export type FolderCollaboratorParams = z.infer<
+  typeof folderCollaboratorParamsSchema
+>;
+export type ReorderFolderItemsBody = z.infer<
+  typeof reorderFolderItemsBodySchema
+>;

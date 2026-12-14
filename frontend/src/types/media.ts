@@ -27,6 +27,7 @@ export interface MediaItem {
   description: string | null;
   release_date: string | null;
   cover_image_url: string | null;
+  position?: number;
   folder_id: string;
   folder?: ItemFolderRef;
   created_at: string;

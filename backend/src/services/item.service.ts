@@ -43,7 +43,7 @@ export async function listItems(
       where,
       skip,
       take: limit,
-      orderBy: [{ created_at: "desc" }, { id: "asc" }],
+      orderBy: [{ position: "asc" }, { created_at: "desc" }, { id: "asc" }],
       include: {
         folder: {
           select: {
@@ -159,17 +159,39 @@ export async function getItemById(id: string, currentUserId?: string) {
 }
 
 /**
- * Creates a new media item inside the specified Folder.
+ * Creates a new media item inside the specified Folder (owner or collaborator only).
  */
-export async function createItem(input: CreateItemBody) {
+export async function createItem(input: CreateItemBody, currentUserId: string) {
   const folder = await prisma.folder.findUnique({
     where: { id: input.folder_id },
-    select: { id: true },
+    select: {
+      id: true,
+      user_id: true,
+      collaborators: {
+        where: { user_id: currentUserId },
+        select: { id: true },
+      },
+    },
   });
 
   if (!folder) {
     throw new AppError(404, "Folder not found.", "FOLDER_NOT_FOUND");
   }
+
+  if (folder.user_id !== currentUserId && folder.collaborators.length === 0) {
+    throw new AppError(
+      403,
+      "Only the folder owner or collaborators can add items to this folder.",
+      "FORBIDDEN",
+    );
+  }
+
+  const maxPositionAgg = await prisma.item.aggregate({
+    where: { folder_id: input.folder_id },
+    _max: { position: true },
+  });
+
+  const nextPosition = (maxPositionAgg._max.position ?? -1) + 1;
 
   return prisma.item.create({
     data: {
@@ -177,6 +199,7 @@ export async function createItem(input: CreateItemBody) {
       description: input.description ?? null,
       release_date: input.release_date ?? null,
       cover_image_url: input.cover_image_url ?? null,
+      position: nextPosition,
       folder_id: input.folder_id,
     },
     include: {
